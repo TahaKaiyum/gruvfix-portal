@@ -384,7 +384,7 @@ async function saveWorkEntries(e) {
             shift: shift // Preserve selected shift
         };
         
-        if (typeof window.dbSaveLog !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSaveLog !== 'undefined' && window.dataApiOnline) {
             savePromises.push(window.dbSaveLog(newEntry));
         } else {
             todayEntries.push(newEntry);
@@ -395,10 +395,10 @@ async function saveWorkEntries(e) {
     if (savePromises.length > 0) {
         try {
             await Promise.all(savePromises);
-            await window.syncFromSupabase();
+            await window.syncFromServer();
         } catch (err) {
             console.error("Error saving to database:", err);
-            window.showToast("Failed to save entries to Supabase database.", "error");
+            window.showToast("Failed to save entries to the database.", "error");
             return;
         }
     }
@@ -417,7 +417,7 @@ async function saveWorkEntries(e) {
     addLiveTerminalLog(`Operator ${loggedInUser.empid} logged ${totalQtyLogged} parts`, 'success');
     
     // Seed todayEntries dynamically
-    if (typeof window.supabaseClient !== 'undefined' && window.supabaseClient) {
+    if (typeof window.dataApiOnline !== 'undefined' && window.dataApiOnline) {
         todayEntries = historicalEntries.filter(e => {
             if (!e.date) return false;
             const todayStr = window.getTodayDateString();
@@ -494,10 +494,10 @@ function renderTodayEntriesTable() {
 
 async function deleteTodayEntry(entryId) {
     if (confirm('Are you sure you want to delete this entry?')) {
-        if (typeof window.dbDeleteLog !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbDeleteLog !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbDeleteLog(entryId);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
                 todayEntries = todayEntries.filter(e => e.id !== entryId);
             } catch (err) {
                 console.error("Error deleting from database:", err);
@@ -617,10 +617,10 @@ async function clearAllTodayEntries() {
     const todayStr = getTodayDateString();
     
     if (confirm("Are you sure you want to permanently delete ALL your logged entries for today? This action cannot be undone.")) {
-        if (typeof window.dbDeleteAllTodayLogs !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbDeleteAllTodayLogs !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbDeleteAllTodayLogs(loggedInUser.empid, todayStr);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error clearing today's entries:", err);
                 window.showToast("Failed to clear entries from the database.", "error");

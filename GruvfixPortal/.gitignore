@@ -31,3 +31,6 @@ build/
 
 # Amplify Gen 3 build output
 /.amplify/
+
+.secrets/
+/amplify.local.json

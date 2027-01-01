@@ -414,10 +414,10 @@ function resetAdminFilters() {
 
 async function deleteAdminEntry(id) {
     if (confirm('Are you sure you want to delete this work entry?')) {
-        if (typeof window.dbDeleteLog !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbDeleteLog !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbDeleteLog(id);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
                 todayEntries = todayEntries.filter(e => e.id !== id);
             } catch (err) {
                 console.error("Error deleting entry:", err);
@@ -443,10 +443,10 @@ async function updateEntryStatus(id, newStatus) {
             status: newStatus
         };
         
-        if (typeof window.dbSaveLog !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSaveLog !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbSaveLog(updatedEntry);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
                 const todayEntry = todayEntries.find(e => e.id === id);
                 if (todayEntry) todayEntry.status = newStatus;
             } catch (err) {
@@ -720,7 +720,7 @@ async function saveUserModal(e) {
     updateAdminDashboard();
     
     // Perform background DB sync
-    if (typeof window.dbSaveUser !== 'undefined' && window.supabaseClient) {
+    if (typeof window.dbSaveUser !== 'undefined' && window.dataApiOnline) {
         try {
             if (index !== -1) {
                 const oldEmpId = backupUsers[index].empid;
@@ -729,7 +729,7 @@ async function saveUserModal(e) {
                 }
             }
             await window.dbSaveUser(newUserObj);
-            await window.syncFromSupabase();
+            await window.syncFromServer();
         } catch (err) {
             console.error("Error saving user:", err);
             // Rollback local state
@@ -766,10 +766,10 @@ async function toggleUserActiveStatus(index) {
     showToast(`User status toggled.`);
     
     // Perform background DB sync
-    if (typeof window.dbSaveUser !== 'undefined' && window.supabaseClient) {
+    if (typeof window.dbSaveUser !== 'undefined' && window.dataApiOnline) {
         try {
             await window.dbSaveUser(updatedUser);
-            await window.syncFromSupabase();
+            await window.syncFromServer();
         } catch (err) {
             console.error("Error toggling status:", err);
             // Rollback local state
@@ -802,10 +802,10 @@ async function deleteUser(index) {
         window.showToast(`User deleted successfully.`);
         
         // Perform background DB sync
-        if (typeof window.dbDeleteUser !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbDeleteUser !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbDeleteUser(user.empid);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error deleting user:", err);
                 // Rollback local state
@@ -1055,7 +1055,7 @@ async function saveCustomerModal(e) {
 
     try {
         // Perform non-optimistic DB sync to keep operator in form in case of errors
-        if (typeof window.dbSaveCustomer !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSaveCustomer !== 'undefined' && window.dataApiOnline) {
             if (index !== -1) {
                 const oldName = customers[index].name;
                 if (oldName !== name) {
@@ -1063,7 +1063,7 @@ async function saveCustomerModal(e) {
                 }
             }
             await window.dbSaveCustomer(newCustObj);
-            await window.syncFromSupabase();
+            await window.syncFromServer();
         } else {
             // Local fallback
             if (index === -1) {
@@ -1143,10 +1143,10 @@ async function deleteCustomer(index) {
         showToast(`Customer "${name}" removed.`);
         
         // Perform background DB sync
-        if (typeof window.dbDeleteCustomer !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbDeleteCustomer !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbDeleteCustomer(name);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error deleting customer:", err);
                 // Rollback local state
@@ -1395,7 +1395,7 @@ async function savePartModal(e) {
             submitBtn.textContent = 'Uploading...';
         }
         try {
-            if (typeof window.uploadPartDrawing === 'function' && window.supabaseClient) {
+            if (typeof window.uploadPartDrawing === 'function' && window.dataApiOnline) {
                 const uploaded = await window.uploadPartDrawing(selectedPartFile, partNo);
                 drawingPath = uploaded.path;
                 drawingFileName = uploaded.fileName;
@@ -1421,10 +1421,10 @@ async function savePartModal(e) {
     }
 
     if (index === -1) {
-        if (typeof window.dbSavePart !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSavePart !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbSavePart(newPartObj);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error creating part:", err);
                 showErr("Failed to create part in database.");
@@ -1446,13 +1446,13 @@ async function savePartModal(e) {
     } else {
         const oldPartNo = parts[index].partNo;
 
-        if (typeof window.dbSavePart !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSavePart !== 'undefined' && window.dataApiOnline) {
             try {
                 if (oldPartNo !== partNo) {
                     await window.dbDeletePart(oldPartNo);
                 }
                 await window.dbSavePart(newPartObj);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error updating part:", err);
                 showErr("Failed to update part in database.");
@@ -1491,10 +1491,10 @@ async function savePartModal(e) {
 async function deletePart(index) {
     const part = parts[index];
     if (confirm(`Are you sure you want to delete part "${part.partNo}"?`)) {
-        if (typeof window.dbDeletePart !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbDeletePart !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbDeletePart(part.partNo);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error deleting part:", err);
                 window.showToast("Failed to delete part from database.", "error");
@@ -1672,7 +1672,7 @@ async function handlePartsImportFile(event) {
             updatedBy: userStr
         };
         try {
-            if (typeof window.dbSavePart !== 'undefined' && window.supabaseClient) {
+            if (typeof window.dbSavePart !== 'undefined' && window.dataApiOnline) {
                 await window.dbSavePart(partObj);
             } else {
                 parts.push(partObj);
@@ -1684,8 +1684,8 @@ async function handlePartsImportFile(event) {
         }
     }
 
-    if (typeof window.syncFromSupabase !== 'undefined' && window.supabaseClient) {
-        await window.syncFromSupabase();
+    if (typeof window.syncFromServer !== 'undefined' && window.dataApiOnline) {
+        await window.syncFromServer();
     }
 
     renderPartsTable();
@@ -1867,10 +1867,10 @@ async function saveMachineModal(e) {
         updatedMachines.push(newMach);
     }
     
-    if (typeof window.dbSaveMachines !== 'undefined' && window.supabaseClient) {
+    if (typeof window.dbSaveMachines !== 'undefined' && window.dataApiOnline) {
         try {
             await window.dbSaveMachines(updatedMachines);
-            await window.syncFromSupabase();
+            await window.syncFromServer();
         } catch (err) {
             console.error("Error saving machine:", err);
             showToast("Failed to save machine to database.", "error");
@@ -1892,10 +1892,10 @@ async function deleteMachine(index) {
     if (confirm(`Are you sure you want to permanently delete machine "${mach.name}"?`)) {
         let updatedMachines = machines.filter((_, i) => i !== index);
         
-        if (typeof window.dbSaveMachines !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSaveMachines !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbSaveMachines(updatedMachines);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error deleting machine:", err);
                 showToast("Failed to delete machine from database.", "error");

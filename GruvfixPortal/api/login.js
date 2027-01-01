@@ -2,7 +2,7 @@
 // employees with their employee ID, both matched case-insensitively as before. The password is checked
 // here against its bcrypt hash; it never leaves the server and the browser never sees any user list.
 import bcrypt from 'bcryptjs';
-import { db, publicUser } from './_lib/db.js';
+import { query, publicUser } from './_lib/db.js';
 import { setSessionCookie } from './_lib/session.js';
 import { send, body, handler } from './_lib/http.js';
 
@@ -17,8 +17,7 @@ export default handler(async (req, res) => {
   }
   const name = username.trim().toLowerCase();
 
-  const { data: rows, error } = await db().from('users').select('empid, name, email, role, active, password_hash').eq('role', role);
-  if (error) throw error;
+  const rows = await query('select empid, name, email, role, active, password_hash from public.users where role = $1', [role]);
   const user = rows.find((u) => (role === 'admin' ? (u.email || '').toLowerCase() : (u.empid || '').toLowerCase()) === name);
 
   const ok = await bcrypt.compare(password, user?.password_hash || DUMMY_HASH);

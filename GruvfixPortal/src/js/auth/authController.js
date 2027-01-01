@@ -84,8 +84,9 @@ export async function handleLogin(e) {
         if (submitBtn) submitBtn.disabled = false;
     }
     
-    // The user list is only sent after login, so load it now for the dashboards.
-    if (typeof window.loadUsers === 'function') await window.loadUsers();
+    // Before login the server sends only what the home page shows, so load the full data (and the user
+    // list) now for the dashboards.
+    if (typeof window.syncFromServer === 'function') await window.syncFromServer();
     
     // Successful Login
     window.isLoggedIn = true;
@@ -115,7 +116,11 @@ export async function handleLogin(e) {
  * Resets user context and redirects to login view.
  */
 export function logout() {
-    authService.logout();
+    // Once the server has ended the session, reload the data so the page keeps only what the home page
+    // shows to anyone.
+    authService.logout().then(() => {
+        if (typeof window.syncFromServer === 'function') window.syncFromServer();
+    });
     window.isLoggedIn = false;
     window.loggedInUser = null;
     SessionManager.clearSession();
