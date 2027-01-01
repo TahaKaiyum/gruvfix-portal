@@ -1,16 +1,23 @@
 /**
  * @file supabase.js
- * @description Initializes Supabase client with project URL and Anon public key.
+ * @description Initializes the Supabase client. The project URL and anon (public) key come from the
+ * build environment, so each site points at its own database: the live site at the live database, the
+ * TEST site at the TEST database (spec_cpi_orders_and_secure_login.md, FR-01). Set them in Vercel
+ * project settings, or in a local `.env.local` for `npm run dev` (see `.env.example`).
  */
-const SUPABASE_URL = "https://wrknmeifvyowuifompms.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indya25tZWlmdnlvd3VpZm9tcG1zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1NzIyMjUsImV4cCI6MjA5ODE0ODIyNX0.Qc0_4K5tqGwlZVxVu3LGFUoGxsSt4tckFNDYxgKXNOM";
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+export const supabaseClient = window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
 
 // Expose on window for backward compatibility with legacy scripts
 window.supabaseClient = supabaseClient;
 
-if (!supabaseClient) {
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    console.error("Supabase is not configured: VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are missing.");
+} else if (!supabaseClient) {
     console.error("Supabase SDK not loaded or failed to initialize.");
 } else {
     console.log("Supabase Client initialized successfully.");
