@@ -1,46 +1,12 @@
-// CPI Orders (spec FR-06, issue #76). The portal never stores CPI orders: it reads and moves them live
-// through CPI's integration API. The integration key stays on the server and never reaches a browser.
-//   GET  /api/cpi-orders          any logged-in user: the open Gruvfix lines from CPI
+// CPI Orders (spec FR-06, issue #76). The lines themselves stay in CPI and are read live through CPI's
+// integration API; the portal saves only the ones an admin turns into jobs (#93, api/cpi-jobs.js).
+//   GET  /api/cpi-orders          any logged-in user: the open Gruvfix lines from CPI, each with its jobId
 //   POST /api/cpi-orders/status   admins only: { lineId, newStatus, expectedStatus, remarks? }
 import { requireUser, requireAdmin } from './_lib/session.js';
 import { send, body, handler } from './_lib/http.js';
 import { toClientEmpid } from './_lib/db.js';
-
-const TIMEOUT_MS = 20000; // CPI's Cloud Run can cold-start
-
-function cpiConfig() {
-  const base = (process.env.CPI_API_BASE_URL || '').replace(/\/+$/, '');
-  const key = process.env.CPI_INTEGRATION_KEY;
-  if (!base || !key) {
-    throw Object.assign(new Error('CPI connection is not configured on this site.'), { status: 503 });
-  }
-  return { base, key };
-}
-
-async function callCpi(method, path, payload) {
-  const { base, key } = cpiConfig();
-  let res;
-  try {
-    res = await fetch(`${base}/api/integrations/gruvfix${path}`, {
-      method,
-      headers: { 'X-Integration-Key': key, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
-      body: payload ? JSON.stringify(payload) : undefined,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (err) {
-    console.error('CPI request failed:', err.message);
-    throw Object.assign(new Error('Could not reach CPI. Please try again in a moment.'), { status: 502 });
-  }
-  const data = await res.json().catch(() => ({}));
-  if (res.ok) return data;
-  // A problem with our key or CPI's setup is ours to fix, not the user's: don't echo CPI's wording.
-  if (res.status === 401 || res.status === 403 || res.status >= 500) {
-    console.error(`CPI answered ${res.status} for ${method} ${path}`);
-    throw Object.assign(new Error('CPI is not available right now. Please try again later.'), { status: 502 });
-  }
-  // 400 / 404 / 409 / 422: CPI's own message is meant for the user (e.g. "Status has changed in CPI, please refresh").
-  throw Object.assign(new Error(data.error || `CPI refused the change (${res.status}).`), { status: res.status });
-}
+import { callCpi, cpiLines } from './_lib/cpi.js';
+import { jobIdsFor, refreshJobStatuses } from './_lib/cpiJobs.js';
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -49,8 +15,10 @@ export default handler(async (req, res) => {
 
   if (!isStatus && req.method === 'GET') {
     await requireUser(req);
-    const data = await callCpi('GET', '/orders');
-    return send(res, 200, { lines: Array.isArray(data.lines) ? data.lines : [] });
+    const lines = await cpiLines();
+    await refreshJobStatuses(lines); // #93 FR-04
+    const jobs = await jobIdsFor(lines.map((l) => l.lineId));
+    return send(res, 200, { lines: lines.map((l) => ({ ...l, jobId: jobs[l.lineId] || null })) });
   }
 
   if (isStatus && req.method === 'POST') {
@@ -71,6 +39,10 @@ export default handler(async (req, res) => {
     const remarks = text(b.remarks, 500);
     if (remarks) payload.remarks = remarks;
     const data = await callCpi('PATCH', `/lines/${encodeURIComponent(lineId)}/status`, payload);
+    if (data.line) {
+      await refreshJobStatuses([data.line]);
+      data.line.jobId = (await jobIdsFor([data.line.lineId]))[data.line.lineId] || null;
+    }
     return send(res, 200, data);
   }
 
