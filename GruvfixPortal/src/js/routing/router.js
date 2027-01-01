@@ -73,7 +73,7 @@ export const HashRouter = {
         // Show welcome toast once on load
         if (!this.greetingShown) {
             this.greetingShown = true;
-            const displayName = session.role === 'admin' ? 'Administrator' : (session.name || session.empid);
+            const displayName = SidebarRenderer.displayName(session);
             window.showToast(`Welcome back, ${displayName}!`);
         }
 
