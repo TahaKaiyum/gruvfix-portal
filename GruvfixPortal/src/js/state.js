@@ -1,3 +1,5 @@
+import { authService } from './services/authService.js';
+
 /**
  * @file state.js
  * @description Global state management, data stores, utility helpers, and modal/toast handlers.
@@ -259,19 +261,8 @@ async function syncFromSupabase() {
     
     toggleLoadingSkeletons(true);
     try {
-        // 1. Fetch Users
-        const { data: dbUsers, error: usersErr } = await supabaseClient
-            .from('users')
-            .select('*');
-        if (usersErr) throw usersErr;
-        users = dbUsers.map(u => ({
-            empid: u.empid === 'ADMIN' ? '' : u.empid,
-            name: u.name,
-            email: u.email,
-            password: u.password,
-            role: u.role,
-            active: u.active
-        }));
+        // 1. Fetch Users (through the server; never includes passwords - spec FR-04)
+        await loadUsers();
         
         // 2. Fetch Customers
         const { data: dbCustomers, error: custErr } = await supabaseClient
@@ -466,30 +457,32 @@ async function syncFromSupabase() {
     }
 }
 
+// Loads the users this login may see from /api/users (no passwords). Before login that is only the active
+// employees' ID and name, which the home page uses for its operator count and live feed.
+async function loadUsers() {
+    try {
+        users = await authService.listUsers();
+    } catch (err) {
+        console.error('Could not load users:', err.message);
+        users = [];
+    }
+}
+
+// Saves a user through the server, which hashes any new password (spec FR-02/FR-04). An empty password
+// when editing keeps the current one.
 async function dbSaveUser(userObj) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const dbEmpid = userObj.empid === '' ? 'ADMIN' : userObj.empid;
-    const { error } = await supabaseClient
-        .from('users')
-        .upsert({
-            empid: dbEmpid,
-            name: userObj.name,
-            email: userObj.email,
-            password: userObj.password,
-            role: userObj.role,
-            active: userObj.active
-        });
-    if (error) throw error;
+    await authService.saveUser({
+        empid: userObj.empid,
+        name: userObj.name,
+        email: userObj.email,
+        password: userObj.password || undefined,
+        role: userObj.role,
+        active: userObj.active
+    });
 }
 
 async function dbDeleteUser(empid) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const dbEmpid = empid === '' ? 'ADMIN' : empid;
-    const { error } = await supabaseClient
-        .from('users')
-        .delete()
-        .eq('empid', dbEmpid);
-    if (error) throw error;
+    await authService.deleteUser(empid);
 }
 
 async function dbSaveCustomer(custObj) {
@@ -769,7 +762,7 @@ async function dbSaveMachines(machinesList) {
 export {
     getTodayDateString, formatDuration, getRelativeDateString, cascadeCustomerUpdate, cascadePartUpdate, cascadeEmployeeUpdate,
     showToast, openModal, closeModal, openLogDetailsModal, syncFromSupabase,
-    dbSaveUser, dbDeleteUser, dbSaveCustomer, dbDeleteCustomer, dbSavePart, dbDeletePart,
+    loadUsers, dbSaveUser, dbDeleteUser, dbSaveCustomer, dbDeleteCustomer, dbSavePart, dbDeletePart,
     dbSaveToolRequest, dbSaveLog, dbDeleteLog, dbDeleteAllTodayLogs, dbSaveTool, dbDeleteTool, dbSaveSystemSettings,
     dbSaveMachines, uploadPartDrawing, getPartDrawingUrl
 };
@@ -786,6 +779,7 @@ window.openModal = openModal;
 window.closeModal = closeModal;
 window.openLogDetailsModal = openLogDetailsModal;
 window.syncFromSupabase = syncFromSupabase;
+window.loadUsers = loadUsers;
 window.dbSaveUser = dbSaveUser;
 window.dbDeleteUser = dbDeleteUser;
 window.dbSaveCustomer = dbSaveCustomer;
