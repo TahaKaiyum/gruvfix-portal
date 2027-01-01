@@ -98,7 +98,7 @@ export async function handleLogin(e) {
     
     if (window.currentRole === 'admin') {
         window.location.hash = '#/admin/dashboard';
-        window.showToast('Logged in successfully as Administrator.');
+        window.showToast(`Logged in successfully as ${SidebarRenderer.displayName(user)}.`);
     } else {
         window.location.hash = '#/operator/new-entry';
         
