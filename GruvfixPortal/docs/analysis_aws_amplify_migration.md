@@ -139,9 +139,9 @@ A changed value takes effect on the next deploy of that environment. Values are 
 **Phase 0: setup (this issue)**
 - [x] AWS CLI v2 installed (2.44.8, with `aws amplifygen3`).
 - [x] Amplify skill installed for Claude Code (`aws agent-toolkit add-skill --skill-name aws-amplify`).
-- [ ] AWS account signed in (`aws login`). The user has to do this in their own terminal.
-- [ ] The IAM identity has the `AmplifyGen3ServiceAccess` policy, or is an admin.
-- [ ] `aws amplifygen3 create --name gruvfix-portal --region ap-south-1` run in `GruvfixPortal/`, writing `amplify.jsonc`.
+- [x] AWS account signed in (`aws login`, account 657629136436, region `ap-south-1`).
+- [x] Signed in as the account root user, which has every permission. Later: switch to an IAM user or Identity Center user with `AmplifyGen3ServiceAccess`.
+- [x] `aws amplifygen3 create --name gruvfix-portal --region ap-south-1` run in `GruvfixPortal/` (2027-01-01). It made the app, its IAM roles and the `preview` and `production` environments, and wrote `amplify.jsonc`. Not connected to Git, and nothing deployed yet.
 
 **Phase 1: host on Amplify preview, data still on TEST Supabase**
 - Add `server/index.js` and the Node.js adapter build.
@@ -175,6 +175,6 @@ A changed value takes effect on the next deploy of that environment. Values are 
 - [x] Amplify docs read: the deploy-with-AI-agents guide and the pages it links, plus the backend, pricing, environment-variable and routes pages.
 - [x] Portal code checked for every Supabase call, function and setting.
 - [x] AWS CLI and the Amplify skill installed on this machine.
-- [ ] AWS sign-in and `aws amplifygen3 app list` work.
-- [ ] Amplify app created (`amplify.jsonc` committed).
+- [x] AWS sign-in and `aws amplifygen3 app list` work.
+- [x] Amplify app created (`amplify.jsonc` committed).
 - [ ] Decisions 1–5 answered by the user.
