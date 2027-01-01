@@ -87,21 +87,27 @@ its own server functions, so both apps always show the same status.
   * Admins are matched by email and employees by empid, the same as today.
   * It checks the password against the hash and checks `active`.
 * On success it sets a signed session cookie:
-  * The cookie is HttpOnly, Secure and SameSite=Strict, and lasts 12 h.
+  * The cookie is HttpOnly, Secure and SameSite=Strict, and lasts 8 h, the same as the portal's existing session.
   * It holds empid, name and role.
   * It is signed with `SESSION_SECRET` (`jose`, HS256).
 * `POST /api/logout` clears the cookie. `GET /api/me` returns the session user; page load uses it
   to restore the session, replacing the current `isUserActiveInDb` check.
-* A wrong username or password returns one generic message, whichever was wrong. There is a small
-  delay after 5 failed attempts per username.
+* A wrong username or password returns one generic message, whichever was wrong. A wrong username
+  takes as long as a wrong password. A per-username lockout was dropped: Vercel functions keep no
+  shared memory, so it would need its own table. It can come with the other-tables hardening.
 
 ### `[FR-04]` Users table closed to the public key
 * The existing "Public Select/Insert/Update/Delete" policies on `public.users` are dropped.
   RLS stays on and there is no anon policy, so the public key reads and writes nothing in `users`.
 * User management (add, edit, toggle active, delete, set password) moves to `/api/users*`
   functions. They need an admin session and never return passwords or hashes.
-* Screens that only need employee names (history, reports, entries) use `GET /api/users/names`.
-  It returns empid and name only, and needs any session.
+* `GET /api/users` decides what to return from the session:
+  * Admins get every user, with email.
+  * Employees get every user, without email.
+  * Not logged in: only active employees' ID and name. The public home page needs these for its
+    operator count and live feed.
+
+  It never returns passwords or hashes.
 * The app stops loading the `users` table into `window` and `state.js`.
 
 ### `[FR-05]` CPI Orders page
@@ -177,7 +183,6 @@ No other table changes. CPI orders are not stored here.
 | `POST /api/logout` | any | 204 |
 | `GET /api/me` | any | `{ user }`, or 401 |
 | `GET /api/users` / `POST` / `PATCH /:empid` / `DELETE /:empid` | admin | users without passwords |
-| `GET /api/users/names` | any | `[{ empid, name }]` |
 | `GET /api/cpi-orders` | any | CPI lines (see the CPI spec for fields) |
 | `POST /api/cpi-orders/status` | admin | the updated line, or CPI's error |
 
@@ -285,7 +290,18 @@ Feature: CPI Orders
 - [ ] Spec reviewed by the user
 - [x] TEST database `gruvfix-portal-test` created and loaded (FR-01; 2027-01-01)
 - [x] TEST site `gruvfix-portal-test.vercel.app` (Vercel project `gruvfix-portal-test`, team Gruvfix) deployed from `test` after PR #78 (Supabase URL/key from build env), pointing at the TEST database. Browser check: admin and employee log in, 487 parts, all requests to TEST Supabase. Live unchanged (same bundle). Live project given `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` so PR #78 is safe when it reaches `main`. Deploys are by CLI until GitHub is connected to the Vercel login (2027-01-01)
-- [ ] `secure_users.sql` on TEST; admin and employee log in with their existing TEST passwords; no password or hash in any response; anon read of `users` returns nothing
+- [x] `secure_users.sql` on TEST (2027-01-01): all 4 users hashed (bcrypt `$2a$`, each matches the old password); anon read of `users` returns `[]`
+- [x] Secure login on the TEST preview. A browser run passed all 20 checks:
+  - Admin and employee log in with their existing TEST passwords; a wrong password is rejected.
+  - Nothing real is pre-filled on the login screen.
+  - The session survives a reload. After logout, Back shows the login page. An old session saved
+    only in the browser goes to login.
+  - Admin creates a user (server-side hash), and that user logs in with the admin-set password.
+  - Editing a user with no new password keeps the current password.
+  - Admins cannot deactivate or delete themselves.
+  - A deactivated user is logged out on the next page load.
+  - An employee cannot manage users (403), and their user list has no emails.
+  - No password or hash appeared in any API or database response.
 - [ ] CPI Orders on TEST against CPI TEST: list matches CPI's Gruvfix tab, no money fields; admin move shows in CPI with audit entry; employee has no controls; 401/403/409 cases
 - [ ] TEST: checked by the user
 - [ ] Live: only when the release is named explicitly (order as in section 7)
