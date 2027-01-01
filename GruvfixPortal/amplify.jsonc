@@ -7,8 +7,20 @@
   "deploy": {
     "install": "npm ci",
     // Builds the Vite site (npm run build), then packages server/index.js: requests under /api go to
-    // the Node server, everything else is served from dist/ (analysis #80, Phase 1).
+    // the Node server, everything else is served from dist/ (analysis #80).
     "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint server/index.js --route /api --static-dir dist",
     "output_directory": ".amplify"
+  },
+  // Managed Postgres for the portal's tables (migrations/). The portal keeps its own login (users table,
+  // gf_session cookie) and only its server reaches the tables, so Amplify's built-in sign-in is not
+  // used: sign-up through it is turned off, so nobody can make an account there.
+  "backend": {
+    "auth": {
+      "appName": "Gruvfix Portal",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true
+      }
+    }
   }
 }

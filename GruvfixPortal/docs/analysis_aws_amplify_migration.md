@@ -1,6 +1,6 @@
 # Analysis: moving the Gruvfix portal to AWS Amplify Gen 3
 
-Issue: #80. Status: **Phase 1 done on Amplify preview (site and `/api` on Amplify, data still on TEST Supabase). Nothing on Amplify production.** Date: 2027-01-01.
+Issue: #80. Status: **Phases 1 and 2 done on Amplify preview: site, `/api`, database and drawings bucket all on Amplify, with a copy of the TEST data. Nothing on Amplify production.** Date: 2027-01-01.
 
 ## Summary
 
@@ -151,11 +151,55 @@ A changed value takes effect on the next deploy of that environment. Values are 
 - [x] The 20-check login browser run passed against the preview URL, 20/20. The only page error is the old `populateDatalists is not defined`, which also happens on live.
 - The preview URL is public, like the TEST Vercel site, and shows TEST data only.
 
-**Phase 2: database and storage on Amplify preview**
-- Write `migrations/`, `local run` them, deploy, and load the TEST data.
-- Move the table calls in `state.js` to `/api` endpoints that check the session and role.
-- Create the S3 bucket and connect it. Remove the Supabase settings.
-- Re-test every page as admin and as an employee.
+**Phase 2: database and storage on Amplify preview (done 2027-01-01, decision 1(a): the browser goes only through `/api`)**
+- [x] **Backend on.** `aws amplifygen3 local backend add` added the `backend` block. Amplify's own sign-up is turned off (`disableSignUp`), because the portal keeps its own login.
+- [x] **Schema.** `migrations/20270101150000_initial_schema.sql` has the same 9 tables, primary keys, the 3 foreign keys and the CHECK constraints.
+  - `schedules.id` is an identity column. `users` has no `password` column, only `password_hash`.
+  - Every table has RLS on, with no policies and no grants to `anon` / `authenticated`, so Amplify's Data API can reach none of them.
+  - `aws amplifygen3 db lint --env preview` reports only `no_api_grant` on each table, which is the intent.
+  - The local stack was not used: Docker here has no WSL. The migration was applied by the first preview deploy instead, on an empty database.
+- [x] **Server.**
+  - `api/_lib/db.js` now uses `pg` through `@aws-amplifygen3/db-js` on Amplify, or `DATABASE_URL` elsewhere. The Supabase client is gone.
+  - New routes:
+    - `GET /api/state`
+    - `/api/customers`, `/api/parts`, `/api/tools` (admin)
+    - `/api/logs`
+    - `/api/tool-requests`
+    - `PUT /api/machines`, `PUT /api/settings` (admin, one transaction each)
+    - `/api/drawings` (admin upload link, logged-in viewing link)
+  - The server writes only listed columns.
+- [x] **Browser.**
+  - `state.js` calls these routes through `src/js/services/dataApi.js`. The Supabase script, `services/supabase.js` and `services/supabase.ts` are removed.
+  - The build no longer needs any `VITE_` database setting.
+  - After login the page reloads the full data. After logout it keeps only what the home page shows.
+- [x] **Storage.**
+  - Private bucket `gruvfix-portal-drawings-preview-657629136436` in `ap-south-1`: public access blocked, SSE-S3, a bucket policy that refuses plain HTTP, and CORS for `PUT`/`GET` from the preview URL only.
+  - Connected as integration `part_drawings` to `preview`, which gives the server `BUCKET_NAME` / `BUCKET_REGION`.
+  - An unsigned link to a file answers 403.
+- [x] **Settings.** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` were removed from `preview`, which keeps only `SESSION_SECRET` plus the bucket variables.
+- [x] **Data.** The TEST Supabase tables were copied into the preview database, reading TEST only: users 4 (all 4 bcrypt hashes), customers 23, parts 487, logs 1,844, machines 3, the rest empty. Counts match TEST.
+- [x] **Checks on `https://preview-reqm--gruvfix-portal.amplify.app`, all passing:**
+  - 29 API checks: anonymous, admin and employee access, ownership and lock rules, tool-request steps.
+  - The drawing round trip: upload link, direct upload, viewing link, unsigned link refused.
+  - The 20-check login run, 20/20.
+  - 23 page checks in a real browser:
+    - pages show the data;
+    - admin saves a customer, part, drawing, tool, machine list and announcement;
+    - an employee saves and deletes their own entry, raises a tool request, and is refused an admin change;
+    - no request from any page goes to Supabase.
+  - Test rows and files were removed afterwards, and preview is back to the TEST counts.
+  - The only page error is the old `populateDatalists is not defined`, which also happens on live.
+
+**What changes for users** (all intended):
+- **Home page before login.** It gets only what it shows: customer names for the count, recent log quantities and machines, announcements, the schedule and tool-request statuses. It used to be able to read every table.
+- **Employees.** They can save and delete only their own log entries, and never locked ones. "Clear all today" now keeps locked entries, where it used to delete them. They can only raise their own tool requests and return their own approved tools.
+- **Drawings.** They open only for someone logged in, through a link that works for 5 minutes. They used to be public links.
+- **Legacy fallbacks.** The old `__SYSTEM_SETTINGS` / `__MACHINES` fallback writes are gone. The tables they stood in for exist everywhere.
+
+**Before merging this into `test`:**
+- The Vercel TEST site builds from `test`. After this change its `/api` needs a `DATABASE_URL`, so merging without one breaks that site. Either retire the Vercel TEST site in favour of the Amplify preview, or set `DATABASE_URL` on it (the TEST Supabase pooler).
+- Preview's database belongs to the `source-upload` branch that CLI deploys use. If Git is connected later, the `test` branch gets its own new, empty database, which needs the same data load.
+- Follow-up: deleting a part does not delete its drawing file in S3.
 
 **Phase 3: production (only when you name it)**
 - Choose the plan.
@@ -169,7 +213,7 @@ A changed value takes effect on the next deploy of that environment. Values are 
 - **Sleep and pause.**
   - Any Amplify backend sleeps after 5 minutes without traffic and wakes in seconds, so the first request of the morning is slower.
   - On the free plan a backend with no use for 7 days is paused until someone resumes it.
-- **New platform.** Amplify Gen 3 is recent. Foreign keys, CHECK constraints and the Node.js adapter with a Vite `dist` are not shown in its examples, so we test each on the local stack before relying on it.
+- **New platform.** Amplify Gen 3 is recent. Foreign keys, CHECK constraints and the Node.js adapter with a Vite `dist` are not shown in its examples. All three were checked on preview in Phases 1 and 2.
 - **6 MB request limit** through `/api`. Drawing uploads use pre-signed URLs.
 - **Rollback.** A site rollback does not roll back the database. Each schema change is a new migration, checked on preview before production.
 
@@ -180,4 +224,5 @@ A changed value takes effect on the next deploy of that environment. Values are 
 - [x] AWS CLI and the Amplify skill installed on this machine.
 - [x] AWS sign-in and `aws amplifygen3 app list` work.
 - [x] Amplify app created (`amplify.jsonc` committed).
-- [ ] Decisions 1–5 answered by the user.
+- [x] Decision 1 answered: (a), through `/api` only.
+- [ ] Decisions 2–5 answered by the user.

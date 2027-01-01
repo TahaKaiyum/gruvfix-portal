@@ -1,7 +1,7 @@
 // Signed session cookie (spec FR-03). HttpOnly so page scripts cannot read it; the browser sends it
 // automatically with same-origin /api requests. 8 hours, the same as the portal's existing session.
 import { SignJWT, jwtVerify } from 'jose';
-import { db } from './db.js';
+import { query } from './db.js';
 
 const COOKIE = 'gf_session';
 const MAX_AGE_SECONDS = 8 * 60 * 60;
@@ -50,8 +50,21 @@ export async function sessionUser(req) {
   } catch {
     return null;
   }
-  const { data, error } = await db().from('users').select('empid, name, email, role, active').eq('empid', payload.sub).maybeSingle();
-  if (error) throw error;
-  if (!data || !data.active) return null;
-  return data;
+  const [user] = await query('select empid, name, email, role, active from public.users where empid = $1', [payload.sub]);
+  if (!user || !user.active) return null;
+  return user;
+}
+
+// For routes that need a login: the user, or an error the handler wrapper turns into 401.
+export async function requireUser(req) {
+  const user = await sessionUser(req);
+  if (!user) throw Object.assign(new Error('Not logged in'), { status: 401 });
+  return user;
+}
+
+// For admin-only routes: the admin user, or 401 / 403.
+export async function requireAdmin(req, message = 'Only administrators can do this.') {
+  const user = await requireUser(req);
+  if (user.role !== 'admin') throw Object.assign(new Error(message), { status: 403 });
+  return user;
 }

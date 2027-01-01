@@ -6,7 +6,7 @@
 
 // Import dependent ES modules to consolidate into a single entrypoint bundle
 import { appStore } from './store/appStore.js';
-import './services/supabase.js';
+import './services/dataApi.js';
 import './state.js';
 import './dropdown.js';
 import './auth/authController.js';
@@ -19,8 +19,8 @@ import { HashRouter } from './routing/router.js';
 // 1. INITIALIZATION & LISTENERS BOOTSTRAP
 // ==========================================
 window.addEventListener('DOMContentLoaded', async () => {
-    // Sync state from Supabase on start
-    await syncFromSupabase();
+    // Load the portal data from the server on start
+    await syncFromServer();
 
     // Initial homepage metrics update
     updateHomepageMetrics();

@@ -16,7 +16,8 @@ export function handler(fn) {
     try {
       await fn(req, res);
     } catch (err) {
-      console.error(err);
+      // A 4xx is an expected answer (not logged in, not allowed, bad input); log only real failures.
+      if (!err.status || err.status >= 500) console.error(err);
       send(res, err.status || 500, { error: err.status ? err.message : 'Something went wrong. Please try again.' });
     }
   };

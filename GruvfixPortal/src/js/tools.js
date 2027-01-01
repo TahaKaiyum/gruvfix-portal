@@ -154,10 +154,10 @@ async function saveToolModal(e) {
     const newToolObj = { name, dia, fluteLen, toolLen, toolDia, qty, condition };
     
     if (index === -1) {
-        if (typeof dbSaveTool !== 'undefined' && supabaseClient) {
+        if (typeof dbSaveTool !== 'undefined' && window.dataApiOnline) {
             try {
                 await dbSaveTool(newToolObj);
-                await syncFromSupabase();
+                await syncFromServer();
             } catch (err) {
                 console.error("Error saving tool:", err);
                 showToast("Failed to save tool to database.", "error");
@@ -170,13 +170,13 @@ async function saveToolModal(e) {
         showToast('Tool added successfully.');
     } else if (tools[index]) {
         const oldName = tools[index].name;
-        if (typeof dbSaveTool !== 'undefined' && supabaseClient) {
+        if (typeof dbSaveTool !== 'undefined' && window.dataApiOnline) {
             try {
                 if (oldName !== name) {
                     await dbDeleteTool(oldName);
                 }
                 await dbSaveTool(newToolObj);
-                await syncFromSupabase();
+                await syncFromServer();
             } catch (err) {
                 console.error("Error updating tool:", err);
                 showToast("Failed to update tool in database.", "error");
@@ -205,10 +205,10 @@ async function saveToolModal(e) {
 async function deleteTool(index) {
     const tool = tools[index];
     if (confirm(`Are you sure you want to delete tool "${tool.name}"?`)) {
-        if (typeof dbDeleteTool !== 'undefined' && supabaseClient) {
+        if (typeof dbDeleteTool !== 'undefined' && window.dataApiOnline) {
             try {
                 await dbDeleteTool(tool.name);
-                await syncFromSupabase();
+                await syncFromServer();
             } catch (err) {
                 console.error("Error deleting tool:", err);
                 showToast("Failed to delete tool from database.", "error");
@@ -396,10 +396,10 @@ async function submitToolRequest(e) {
         conditionOnClose: null
     };
     
-    if (typeof dbSaveToolRequest !== 'undefined' && supabaseClient) {
+    if (typeof dbSaveToolRequest !== 'undefined' && window.dataApiOnline) {
         try {
             await dbSaveToolRequest(newReq);
-            await syncFromSupabase();
+            await syncFromServer();
         } catch (err) {
             console.error("Error saving tool request:", err);
             showToast("Failed to submit tool request to database.", "error");
@@ -480,10 +480,10 @@ async function submitReturnTool(e) {
             brokenReason: brokenReason
         };
         
-        if (typeof window.dbSaveToolRequest !== 'undefined' && window.supabaseClient) {
+        if (typeof window.dbSaveToolRequest !== 'undefined' && window.dataApiOnline) {
             try {
                 await window.dbSaveToolRequest(updatedReq);
-                await window.syncFromSupabase();
+                await window.syncFromServer();
             } catch (err) {
                 console.error("Error saving return request:", err);
                 window.showToast("Failed to submit return request to database.", "error");
@@ -584,7 +584,7 @@ async function processToolRequestApproval(reqId, isApproved) {
             status: isApproved ? 'Approved' : 'Rejected'
         };
 
-        if (typeof dbSaveToolRequest !== 'undefined' && supabaseClient) {
+        if (typeof dbSaveToolRequest !== 'undefined' && window.dataApiOnline) {
             try {
                 await dbSaveToolRequest(updatedReq);
 
@@ -605,7 +605,7 @@ async function processToolRequestApproval(reqId, isApproved) {
                     showToast('Request rejected successfully.');
                 }
 
-                await syncFromSupabase();
+                await syncFromServer();
             } catch (err) {
                 console.error(`Error processing ${actionText}:`, err);
                 showToast(`Failed to ${actionText} request in database.`, "error");
@@ -649,7 +649,7 @@ async function approveToolReturn(reqId) {
             status: 'Closed'
         };
         
-        if (typeof dbSaveToolRequest !== 'undefined' && supabaseClient) {
+        if (typeof dbSaveToolRequest !== 'undefined' && window.dataApiOnline) {
             try {
                 await dbSaveToolRequest(updatedReq);
                 
@@ -667,7 +667,7 @@ async function approveToolReturn(reqId) {
                     showToast('Request closed successfully.');
                 }
                 
-                await syncFromSupabase();
+                await syncFromServer();
             } catch (err) {
                 console.error("Error approving return:", err);
                 showToast("Failed to approve tool return in database.", "error");

@@ -1,4 +1,5 @@
 import { authService } from './services/authService.js';
+import { dataApi } from './services/dataApi.js';
 
 /**
  * @file state.js
@@ -6,7 +7,6 @@ import { authService } from './services/authService.js';
  * @project GruvfixPortal
  */
 
-var supabaseClient = window.supabaseClient;
 
 // Helper to decode condition from DB integer to status string
 function decodeCondition(dbVal) {
@@ -238,8 +238,11 @@ function openLogDetailsModal(id) {
 }
 
 // ==========================================
-// 7. SUPABASE DATABASE SYNC & CRUD OPERATIONS
+// 7. SERVER DATA SYNC & CRUD OPERATIONS
 // ==========================================
+// Every read and write goes through the portal's own /api (analysis #80, Phase 2). The server checks the
+// login and role; the browser never talks to the database. Rows keep the database's column names, so
+// the mapping below is the same one the Supabase version used.
 function toggleLoadingSkeletons(show) {
     const panels = ['admin-dashboard', 'employee-dashboard'];
     panels.forEach(pid => {
@@ -253,24 +256,16 @@ function toggleLoadingSkeletons(show) {
     });
 }
 
-async function syncFromSupabase() {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) {
-        console.warn("Supabase client not initialized, using local mock data.");
-        return;
-    }
-    
+async function syncFromServer() {
     toggleLoadingSkeletons(true);
     try {
-        // 1. Fetch Users (through the server; never includes passwords - spec FR-04)
+        // 1. Users (never includes passwords - spec FR-04)
         await loadUsers();
-        
-        // 2. Fetch Customers
-        const { data: dbCustomers, error: custErr } = await supabaseClient
-            .from('customers')
-            .select('*');
-        if (custErr) throw custErr;
 
-        window.customers = dbCustomers
+        // 2. Everything else in one request. Not logged in, the server sends only what the home page shows.
+        const db = await dataApi('GET', '/api/state');
+
+        window.customers = db.customers
             .filter(c => c.name !== '__SYSTEM_SETTINGS' && c.name !== '__MACHINES')
             .map(c => ({
                 name: c.name,
@@ -282,97 +277,26 @@ async function syncFromSupabase() {
                 updatedBy: c.updated_by
             }));
 
-        // Fetch Machines (with fallback to legacy __MACHINES row in customers)
-        try {
-            const { data: dbMachines, error: machErr } = await supabaseClient
-                .from('machines')
-                .select('*');
-            if (machErr) throw machErr;
-            window.machines = dbMachines.map(m => ({
-                id: m.id,
-                name: m.name,
-                condition: m.condition,
-                yearsOfUse: m.years_of_use
-            }));
-        } catch (err) {
-            console.warn("New 'machines' table not found or query failed. Falling back to legacy __MACHINES record:", err);
-            const machinesRecord = dbCustomers.find(c => c.name === '__MACHINES');
-            if (machinesRecord && machinesRecord.notes) {
-                try {
-                    window.machines = JSON.parse(machinesRecord.notes);
-                } catch (e) {
-                    console.error("Error decoding legacy __MACHINES:", e);
-                    window.machines = [];
-                }
-            } else {
-                window.machines = [
-                    { id: 'mach-1', name: 'CNC-01', condition: 'Good', yearsOfUse: 2 },
-                    { id: 'mach-2', name: 'CNC-02', condition: 'Good', yearsOfUse: 3 },
-                    { id: 'mach-3', name: 'CNC-03', condition: 'OK', yearsOfUse: 5 },
-                    { id: 'mach-4', name: 'PNS-01', condition: 'Good', yearsOfUse: 1 },
-                    { id: 'mach-5', name: 'MLD-02', condition: 'Good', yearsOfUse: 2 }
-                ];
-            }
-        }
+        window.machines = db.machines.map(m => ({
+            id: m.id,
+            name: m.name,
+            condition: m.condition,
+            yearsOfUse: m.years_of_use
+        }));
 
-        // Fetch Announcements (with fallback to legacy __SYSTEM_SETTINGS row in customers)
-        let announcementsLoaded = false;
-        try {
-            const { data: dbAnnouncements, error: annErr } = await supabaseClient
-                .from('announcements')
-                .select('*');
-            if (annErr) throw annErr;
-            window.announcements = dbAnnouncements.map(a => ({
-                id: a.id,
-                text: a.text,
-                date: a.date,
-                type: a.type
-            }));
-            announcementsLoaded = true;
-        } catch (err) {
-            console.warn("New 'announcements' table query failed. Falling back to legacy __SYSTEM_SETTINGS:", err);
-        }
+        window.announcements = db.announcements.map(a => ({
+            id: a.id,
+            text: a.text,
+            date: a.date,
+            type: a.type
+        }));
 
-        // Fetch Schedules (with fallback to legacy __SYSTEM_SETTINGS row in customers)
-        let schedulesLoaded = false;
-        try {
-            const { data: dbSchedules, error: schedErr } = await supabaseClient
-                .from('schedules')
-                .select('*');
-            if (schedErr) throw schedErr;
-            window.todaySchedule = dbSchedules.map(s => ({
-                time: s.time,
-                text: s.text
-            }));
-            schedulesLoaded = true;
-        } catch (err) {
-            console.warn("New 'schedules' table query failed. Falling back to legacy __SYSTEM_SETTINGS:", err);
-        }
+        window.todaySchedule = db.schedules.map(s => ({
+            time: s.time,
+            text: s.text
+        }));
 
-        // Fallback for Announcements and Schedules
-        if (!announcementsLoaded || !schedulesLoaded) {
-            const settingsRecord = dbCustomers.find(c => c.name === '__SYSTEM_SETTINGS');
-            if (settingsRecord) {
-                try {
-                    const settingsObj = JSON.parse(settingsRecord.notes);
-                    if (!schedulesLoaded && settingsObj.schedule) {
-                        window.todaySchedule = settingsObj.schedule;
-                    }
-                    if (!announcementsLoaded && settingsObj.announcements) {
-                        window.announcements = settingsObj.announcements;
-                    }
-                } catch (e) {
-                    console.error("Error decoding legacy __SYSTEM_SETTINGS:", e);
-                }
-            }
-        }
-        
-        // 3. Fetch Parts
-        const { data: dbParts, error: partsErr } = await supabaseClient
-            .from('parts')
-            .select('*');
-        if (partsErr) throw partsErr;
-        parts = dbParts.map(p => ({
+        parts = db.parts.map(p => ({
             partNo: p.part_no,
             component: p.component,
             customer: p.customer,
@@ -384,13 +308,8 @@ async function syncFromSupabase() {
             createdBy: p.created_by,
             updatedBy: p.updated_by
         }));
-        
-        // 4. Fetch Tools
-        const { data: dbTools, error: toolsErr } = await supabaseClient
-            .from('tools')
-            .select('*');
-        if (toolsErr) throw toolsErr;
-        tools = dbTools.map(t => ({
+
+        tools = db.tools.map(t => ({
             name: t.name,
             dia: t.dia,
             fluteLen: t.flute_len,
@@ -399,13 +318,8 @@ async function syncFromSupabase() {
             qty: t.qty,
             condition: decodeCondition(t.condition)
         }));
-        
-        // 5. Fetch Tool Requests
-        const { data: dbRequests, error: reqErr } = await supabaseClient
-            .from('tool_requests')
-            .select('*');
-        if (reqErr) throw reqErr;
-        toolRequests = dbRequests.map(r => {
+
+        toolRequests = db.toolRequests.map(r => {
             const { requirements, status, brokenReason } = decodeStatusFromRequirements(r.requirements, r.status);
             return {
                 id: r.id,
@@ -415,18 +329,12 @@ async function syncFromSupabase() {
                 toolName: r.tool_name,
                 requirements: requirements,
                 status: status,
-                conditionOnClose: r.condition_on_close !== null ? decodeCondition(r.condition_on_close) : null,
+                conditionOnClose: r.condition_on_close != null ? decodeCondition(r.condition_on_close) : null,
                 brokenReason: brokenReason || null
             };
         });
-        
-        // 6. Fetch Logs
-        const { data: dbLogs, error: logsErr } = await supabaseClient
-            .from('logs')
-            .select('*')
-            .order('id', { ascending: false });
-        if (logsErr) throw logsErr;
-        historicalEntries = dbLogs.map(l => ({
+
+        historicalEntries = db.logs.map(l => ({
             id: l.id,
             date: l.date,
             hour: l.hour,
@@ -444,14 +352,14 @@ async function syncFromSupabase() {
             employee: l.employee,
             shift: l.shift
         }));
-        
-        console.log("State synced from Supabase successfully!");
+
+        console.log("State synced from server successfully!");
         toggleLoadingSkeletons(false);
         if (typeof window.updateHomepageMetrics === 'function') {
             window.updateHomepageMetrics();
         }
     } catch (err) {
-        console.error("Error syncing from Supabase:", err);
+        console.error("Error syncing from server:", err);
         showToast("Database sync error. Using offline state.", "error");
         toggleLoadingSkeletons(false);
     }
@@ -485,79 +393,68 @@ async function dbDeleteUser(empid) {
     await authService.deleteUser(empid);
 }
 
+const byKey = (path, key) => `${path}?key=${encodeURIComponent(key)}`;
+
 async function dbSaveCustomer(custObj) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('customers')
-        .upsert({
-            name: custObj.name,
-            code: custObj.code,
-            notes: custObj.notes,
-            contact: custObj.contact,
-            gst: custObj.gst,
-            created_by: custObj.createdBy,
-            updated_by: custObj.updatedBy
-        });
-    if (error) throw error;
+    await dataApi('POST', '/api/customers', {
+        name: custObj.name,
+        code: custObj.code,
+        notes: custObj.notes,
+        contact: custObj.contact,
+        gst: custObj.gst,
+        created_by: custObj.createdBy,
+        updated_by: custObj.updatedBy
+    });
 }
 
 async function dbDeleteCustomer(name) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('customers')
-        .delete()
-        .eq('name', name);
-    if (error) throw error;
+    await dataApi('DELETE', byKey('/api/customers', name));
 }
 
 async function dbSavePart(partObj) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('parts')
-        .upsert({
-            part_no: partObj.partNo,
-            component: partObj.component,
-            customer: partObj.customer,
-            material: partObj.material,
-            thickness: partObj.thickness,
-            process: partObj.process,
-            drawing_path: partObj.drawingPath,
-            drawing_file_name: partObj.drawingFileName,
-            created_by: partObj.createdBy,
-            updated_by: partObj.updatedBy
-        });
-    if (error) throw error;
+    await dataApi('POST', '/api/parts', {
+        part_no: partObj.partNo,
+        component: partObj.component,
+        customer: partObj.customer,
+        material: partObj.material,
+        thickness: partObj.thickness,
+        process: partObj.process,
+        drawing_path: partObj.drawingPath,
+        drawing_file_name: partObj.drawingFileName,
+        created_by: partObj.createdBy,
+        updated_by: partObj.updatedBy
+    });
 }
 
 async function dbDeletePart(partNo) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('parts')
-        .delete()
-        .eq('part_no', partNo);
-    if (error) throw error;
+    await dataApi('DELETE', byKey('/api/parts', partNo));
 }
 
-// Uploads a part drawing (PDF/DXF) to the 'part-drawings' storage bucket.
-// Returns { path, fileName } on success, or throws on failure.
+// Uploads a part drawing (PDF/DXF) to the private drawings bucket: the server hands out a short-lived
+// upload link and the file goes straight there. Returns { path, fileName }, or throws on failure.
 async function uploadPartDrawing(file, partNo) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return null;
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const path = `${partNo}/${Date.now()}-${safeName}`;
-    const { error } = await supabaseClient.storage.from('part-drawings').upload(path, file, { upsert: true });
-    if (error) throw error;
+    const { path, uploadUrl } = await dataApi('POST', '/api/drawings', {
+        partNo,
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream'
+    });
+    const res = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file
+    });
+    if (!res.ok) throw new Error(`Drawing upload failed (${res.status})`);
     return { path, fileName: file.name };
 }
 
+// A link that opens the drawing for a logged-in user: the server checks the session, then redirects to a
+// link to the file that works for 5 minutes.
 function getPartDrawingUrl(path) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient || !path) return null;
-    const { data } = supabaseClient.storage.from('part-drawings').getPublicUrl(path);
-    return data ? data.publicUrl : null;
+    if (!path) return null;
+    return `/api/drawings?path=${encodeURIComponent(path)}`;
 }
 
 async function dbSaveToolRequest(reqObj) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    
     // Map the rich JS status to an allowed DB status
     let dbStatus = 'Requested';
     if (reqObj.status === 'Pending Close') {
@@ -565,203 +462,95 @@ async function dbSaveToolRequest(reqObj) {
     } else if (reqObj.status === 'Closed' || reqObj.status === 'Rejected') {
         dbStatus = 'Closed';
     }
-    
+
     // Encode the rich JS status and broken reason inside requirements field
     const cleanRequirements = (reqObj.requirements || '')
         .replace(/\n__status:[\s\S]*$/, '')
         .replace(/\n__broken_reason:[\s\S]*$/, '');
-    
+
     let dbRequirements = cleanRequirements;
     if (reqObj.brokenReason) {
         dbRequirements += `\n__broken_reason: ${reqObj.brokenReason}`;
     }
     dbRequirements += `\n__status: ${reqObj.status}`;
-    
-    const { error } = await supabaseClient
-        .from('tool_requests')
-        .upsert({
-            id: reqObj.id,
-            employee_id: reqObj.employeeId,
-            employee_name: reqObj.employeeName,
-            customer: reqObj.customer,
-            tool_name: reqObj.toolName,
-            requirements: dbRequirements,
-            status: dbStatus,
-            condition_on_close: reqObj.conditionOnClose !== null ? encodeCondition(reqObj.conditionOnClose) : null
-        });
-    if (error) throw error;
+
+    await dataApi('POST', '/api/tool-requests', {
+        id: reqObj.id,
+        employee_id: reqObj.employeeId,
+        employee_name: reqObj.employeeName,
+        customer: reqObj.customer,
+        tool_name: reqObj.toolName,
+        requirements: dbRequirements,
+        status: dbStatus,
+        condition_on_close: reqObj.conditionOnClose != null ? encodeCondition(reqObj.conditionOnClose) : null
+    });
 }
 
 async function dbSaveLog(logObj) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('logs')
-        .upsert({
-            id: logObj.id,
-            date: logObj.date,
-            hour: logObj.hour || null,
-            time_minutes: logObj.timeMinutes,
-            customer: logObj.customer,
-            part: logObj.part,
-            component: logObj.component,
-            process: logObj.process,
-            qty: logObj.qty,
-            machine: logObj.machine,
-            status: logObj.status,
-            file: logObj.file,
-            locked: logObj.locked,
-            employee: logObj.employee,
-            shift: logObj.shift
-        });
-    if (error) throw error;
+    await dataApi('POST', '/api/logs', {
+        id: logObj.id,
+        date: logObj.date,
+        hour: logObj.hour || null,
+        time_minutes: logObj.timeMinutes,
+        customer: logObj.customer,
+        part: logObj.part,
+        component: logObj.component,
+        process: logObj.process,
+        qty: logObj.qty,
+        machine: logObj.machine,
+        status: logObj.status,
+        file: logObj.file,
+        locked: logObj.locked,
+        employee: logObj.employee,
+        shift: logObj.shift
+    });
 }
 
 async function dbDeleteLog(id) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('logs')
-        .delete()
-        .eq('id', id);
-    if (error) throw error;
+    await dataApi('DELETE', `/api/logs?id=${encodeURIComponent(id)}`);
 }
 
 async function dbDeleteAllTodayLogs(employeeId, dateStr) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('logs')
-        .delete()
-        .eq('employee', employeeId)
-        .eq('date', dateStr);
-    if (error) throw error;
+    await dataApi('DELETE', `/api/logs?employee=${encodeURIComponent(employeeId)}&date=${encodeURIComponent(dateStr)}`);
 }
 
 async function dbSaveTool(toolObj) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('tools')
-        .upsert({
-            name: toolObj.name,
-            dia: toolObj.dia,
-            flute_len: toolObj.fluteLen,
-            tool_len: toolObj.toolLen,
-            tool_dia: toolObj.toolDia,
-            qty: toolObj.qty,
-            condition: encodeCondition(toolObj.condition)
-        });
-    if (error) throw error;
+    await dataApi('POST', '/api/tools', {
+        name: toolObj.name,
+        dia: toolObj.dia,
+        flute_len: toolObj.fluteLen,
+        tool_len: toolObj.toolLen,
+        tool_dia: toolObj.toolDia,
+        qty: toolObj.qty,
+        condition: encodeCondition(toolObj.condition)
+    });
 }
 
 async function dbDeleteTool(name) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    const { error } = await supabaseClient
-        .from('tools')
-        .delete()
-        .eq('name', name);
-    if (error) throw error;
+    await dataApi('DELETE', byKey('/api/tools', name));
 }
 
-// Export functions for module imports
+// Replaces the home page's announcements and today's schedule in one transaction.
 async function dbSaveSystemSettings(schedule, annList) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-
-    let useNewTables = true;
-    try {
-        // 1. Update announcements table
-        const { error: delAnnErr } = await supabaseClient
-            .from('announcements')
-            .delete()
-            .neq('id', '_temp_');
-        if (delAnnErr) throw delAnnErr;
-
-        if (annList && annList.length > 0) {
-            const { error: insAnnErr } = await supabaseClient
-                .from('announcements')
-                .insert(annList.map(a => ({
-                    id: a.id,
-                    text: a.text,
-                    date: a.date,
-                    type: a.type
-                })));
-            if (insAnnErr) throw insAnnErr;
-        }
-
-        // 2. Update schedules table
-        const { error: delSchedErr } = await supabaseClient
-            .from('schedules')
-            .delete()
-            .neq('id', -1);
-        if (delSchedErr) throw delSchedErr;
-
-        if (schedule && schedule.length > 0) {
-            const { error: insSchedErr } = await supabaseClient
-                .from('schedules')
-                .insert(schedule.map(s => ({
-                    time: s.time,
-                    text: s.text
-                })));
-            if (insSchedErr) throw insSchedErr;
-        }
-    } catch (err) {
-        console.warn("Saving to new tables failed. Falling back to legacy __SYSTEM_SETTINGS record:", err);
-        useNewTables = false;
-    }
-
-    // Always keep legacy record in sync for gradual migration / fallback safety
-    if (!useNewTables && typeof dbSaveCustomer !== 'undefined') {
-        const notesStr = JSON.stringify({ schedule: schedule, announcements: annList });
-        await dbSaveCustomer({
-            name: '__SYSTEM_SETTINGS',
-            code: 'SETTINGS',
-            notes: notesStr,
-            contact: '',
-            gst: ''
-        });
-    }
+    await dataApi('PUT', '/api/settings', {
+        schedule: (schedule || []).map(s => ({ time: s.time, text: s.text })),
+        announcements: (annList || []).map(a => ({ id: a.id, text: a.text, date: a.date, type: a.type }))
+    });
 }
 
+// Replaces the machine list in one transaction.
 async function dbSaveMachines(machinesList) {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-    
-    let useNewTable = true;
-    try {
-        // Try deleting all from the new 'machines' table first
-        const { error: delErr } = await supabaseClient
-            .from('machines')
-            .delete()
-            .neq('id', '_temp_');
-        if (delErr) throw delErr;
-        
-        if (machinesList.length > 0) {
-            const { error: insErr } = await supabaseClient
-                .from('machines')
-                .insert(machinesList.map(m => ({
-                    id: m.id,
-                    name: m.name,
-                    condition: m.condition,
-                    years_of_use: m.yearsOfUse
-                })));
-            if (insErr) throw insErr;
-        }
-    } catch (err) {
-        console.warn("Saving to new 'machines' table failed. Falling back to legacy __MACHINES record:", err);
-        useNewTable = false;
-    }
-
-    // Always keep legacy record in sync for gradual migration / fallback safety
-    if (!useNewTable && typeof dbSaveCustomer !== 'undefined') {
-        await dbSaveCustomer({
-            name: '__MACHINES',
-            code: 'MACHINES',
-            notes: JSON.stringify(machinesList),
-            contact: '',
-            gst: ''
-        });
-    }
+    await dataApi('PUT', '/api/machines', machinesList.map(m => ({
+        id: m.id,
+        name: m.name,
+        condition: m.condition,
+        years_of_use: m.yearsOfUse
+    })));
 }
 
 export {
     getTodayDateString, formatDuration, getRelativeDateString, cascadeCustomerUpdate, cascadePartUpdate, cascadeEmployeeUpdate,
-    showToast, openModal, closeModal, openLogDetailsModal, syncFromSupabase,
+    showToast, openModal, closeModal, openLogDetailsModal, syncFromServer,
     loadUsers, dbSaveUser, dbDeleteUser, dbSaveCustomer, dbDeleteCustomer, dbSavePart, dbDeletePart,
     dbSaveToolRequest, dbSaveLog, dbDeleteLog, dbDeleteAllTodayLogs, dbSaveTool, dbDeleteTool, dbSaveSystemSettings,
     dbSaveMachines, uploadPartDrawing, getPartDrawingUrl
@@ -778,7 +567,7 @@ window.showToast = showToast;
 window.openModal = openModal;
 window.closeModal = closeModal;
 window.openLogDetailsModal = openLogDetailsModal;
-window.syncFromSupabase = syncFromSupabase;
+window.syncFromServer = syncFromServer;
 window.loadUsers = loadUsers;
 window.dbSaveUser = dbSaveUser;
 window.dbDeleteUser = dbDeleteUser;
