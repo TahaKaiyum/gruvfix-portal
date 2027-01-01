@@ -135,10 +135,16 @@ Scenario: CPI status kept current
 ```
 
 ## 7. Verification
-- [ ] Migration applied on the Amplify TEST site; `db lint` clean apart from the expected `no_api_grant`
-- [ ] Admin creates jobs through the screen; Job ID format and running numbers correct
-- [ ] Second attempt on the same line skipped; unique line enforced in the database
-- [ ] Employee: Job ID column shown, no controls; POST returns 403; not logged in returns 401
-- [ ] Saved row has the CPI details and no money fields
-- [ ] CPI status refreshed on jobs after a move
-- [ ] Full click-through still passes
+- [x] Migration applied on the Amplify TEST site (deployment `76hw4see5u`, 2027-01-01). `db lint` shows only
+      the expected `no_api_grant` for `cpi_jobs`; row level security is on, with 0 policies.
+- [x] Admin creates jobs through the screen (checkboxes, Create Job (2), confirm):
+      `Gruvfix-CPI-0127-Job000001` = `o-28713` (CPIPO260892 / 00020) and `Gruvfix-CPI-0127-Job000002` =
+      `o-28714` (CPIPO260892 / 00030), both at Yet to Plan, created by Mustafa S Lokhandwala. Browser run 25/25.
+- [x] Second attempt on the same line skipped ("already has a job"); one row per line in the database; a
+      malformed line id returns 400; a line not open in CPI is skipped
+- [x] Employee: sees the Job ID column, no checkboxes or Create Job; POST returns 403. Not logged in: 401
+- [x] Saved row has the CPI details (PO, Sl No, part, qty, CPI status) and no money fields
+- [x] CPI status refreshed: a saved status made stale on purpose was corrected on the next list load
+- [x] Full click-through still passes (37/37); test data removed afterwards (the 2 jobs are kept as TEST data)
+- [ ] Checked by the user on TEST
+- [ ] Live: only at a named release (migration + code together)

@@ -1,0 +1,14 @@
+# Left out of `aws amplifygen3 deploy` uploads (same syntax as .gitignore). The build needs only the app
+# source, package files, amplify.jsonc, migrations/, api/, server/ and public/.
+dist/
+docs/
+.agents/
+.system_generated/
+.tempmediaStorage/
+/*.png
+/*.md
+/*.md.metadata.json
+/Instructions.txt
+.secrets/
+.env.local
+/amplify.local.json
