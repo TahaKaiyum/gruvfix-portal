@@ -37,6 +37,8 @@ function switchDashboardTab(tabId) {
         renderHistoryTable();
     } else if (tabId === 'tool-requests') {
         renderEmployeeToolRequests();
+    } else if (tabId === 'cpi-orders') {
+        window.openCpiOrders?.('employee');
     }
 }
 

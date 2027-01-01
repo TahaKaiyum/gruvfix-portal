@@ -295,6 +295,15 @@
                             </svg>
                             Request a Tool
                         </button>
+                        <button type="button" id="menu-cpi-orders" class="menu-item" onclick="switchDashboardTab('cpi-orders')">
+                            <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+                                <line x1="9" y1="12" x2="15" y2="12"/>
+                                <line x1="9" y1="16" x2="15" y2="16"/>
+                            </svg>
+                            CPI Orders
+                        </button>
                     </nav>
                 </div>
 
@@ -602,6 +611,9 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- TAB: CPI Orders (Operator View, read only), built by src/js/cpiOrders.js -->
+                <div id="view-cpi-orders" class="tab-view"></div>
             </main>
         </div>
     </div>
@@ -710,6 +722,15 @@
                                 <polyline points="22,6 12,13 2,6"/>
                             </svg>
                             Tool Requests
+                        </button>
+                        <button type="button" id="admin-menu-cpi-orders" class="menu-item" onclick="switchAdminTab('cpi-orders')">
+                            <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+                                <line x1="9" y1="12" x2="15" y2="12"/>
+                                <line x1="9" y1="16" x2="15" y2="16"/>
+                            </svg>
+                            CPI Orders
                         </button>
                         <button type="button" id="admin-menu-reports" class="menu-item" onclick="switchAdminTab('reports')">
                             <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1381,6 +1402,9 @@
                         </table>
                     </div>
                 </div>
+
+                <!-- TAB: CPI Orders (Admin View), built by src/js/cpiOrders.js -->
+                <div id="admin-view-cpi-orders" class="tab-view"></div>
 
                 <!-- TAB: Homepage Config -->
                 <div id="admin-view-homepage-config" class="tab-view">

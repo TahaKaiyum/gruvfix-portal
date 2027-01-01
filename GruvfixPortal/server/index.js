@@ -15,6 +15,7 @@ import toolRequests from '../api/tool-requests.js';
 import machines from '../api/machines.js';
 import settings from '../api/settings.js';
 import drawings from '../api/drawings.js';
+import cpiOrders from '../api/cpi-orders.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -24,6 +25,7 @@ app.use(express.json({ limit: '2mb' }));
 const routes = {
   login, logout, me, users, state, customers, parts, tools, logs,
   'tool-requests': toolRequests, machines, settings, drawings,
+  'cpi-orders': cpiOrders, 'cpi-orders/status': cpiOrders,
 };
 for (const [name, fn] of Object.entries(routes)) app.all(`/api/${name}`, fn);
 

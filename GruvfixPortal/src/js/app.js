@@ -13,6 +13,7 @@ import './auth/authController.js';
 import './employee.js';
 import './admin.js';
 import './tools.js';
+import './cpiOrders.js';
 import { HashRouter } from './routing/router.js';
 
 // ==========================================
