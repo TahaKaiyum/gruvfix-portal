@@ -4,9 +4,6 @@
  * @project GruvfixPortal
  */
 
-// No-op to prevent errors since we no longer use native HTML datalists
-function populateDatalists() {}
-
 /**
  * Toggles the open/collapsed state of a custom dropdown list inside a part logging row.
  * @param {string} type - 'customer' or 'part'
@@ -18,15 +15,18 @@ function toggleCustomDropdown(type, rowId, event) {
         event.stopPropagation();
     }
     
+    // The customer row elements use the "cust" prefix (cust-dropdown-N), the part ones "part".
+    const dropdownId = `${type === 'customer' ? 'cust' : type}-dropdown-${rowId}`;
+
     // Close other dropdowns first
     const dropdowns = document.querySelectorAll('.custom-dropdown');
     dropdowns.forEach(d => {
-        if (d.id !== `${type}-dropdown-${rowId}`) {
+        if (d.id !== dropdownId) {
             d.classList.remove('open');
         }
     });
     
-    const dropdown = document.getElementById(`${type}-dropdown-${rowId}`);
+    const dropdown = document.getElementById(dropdownId);
     if (!dropdown) return;
     
     const isOpen = dropdown.classList.contains('open');

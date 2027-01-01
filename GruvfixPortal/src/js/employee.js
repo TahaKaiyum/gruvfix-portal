@@ -414,7 +414,7 @@ async function saveWorkEntries(e) {
         monitorPartsEl.innerHTML = `${shiftPartsCount} <span class="target-sub">/ 350</span>`;
     }
     
-    addLiveTerminalLog(`Operator ${loggedInUser.empid} logged ${totalQtyLogged} parts`, 'success');
+    window.addLiveTerminalLog?.(`Operator ${loggedInUser.empid} logged ${totalQtyLogged} parts`, 'success');
     
     // Seed todayEntries dynamically
     if (typeof window.dataApiOnline !== 'undefined' && window.dataApiOnline) {
