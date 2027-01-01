@@ -201,6 +201,30 @@ A changed value takes effect on the next deploy of that environment. Values are 
 - Preview's database belongs to the `source-upload` branch that CLI deploys use. If Git is connected later, the `test` branch gets its own new, empty database, which needs the same data load.
 - Follow-up: deleting a part does not delete its drawing file in S3.
 
+**Amplify preview is now the TEST site (2027-01-01)**
+- [x] **Merged into `test`:** PRs #81, #82 and #83, plus #84.
+  - #84 adds `.gitattributes` to keep `migrations/*.sql` LF. On Windows, `core.autocrlf` had checked the applied migration out with CRLF, and Amplify refused the deploy with MIGRATION_FAILED (checksum). Nothing changed on preview.
+- [x] **Deployed:** `test` at `52f0f1a` is on Amplify preview. It kept the existing database, with no migrations to apply.
+- [x] **Vercel TEST site:** its builds from `test` now fail, so Vercel keeps serving its last good deployment (`e2fb5f5`, Phase 1, on TEST Supabase). It no longer picks up changes. Test on the Amplify preview URL from now on.
+- [x] **Click-through test on the Amplify preview:** 31 of 33 checks pass. It uses the real screens: menus, modals, forms and confirm dialogs.
+  - Home page metrics.
+  - Admin:
+    - add a customer, a part with a drawing (which opens), a tool and a machine through their modals;
+    - add a schedule and an announcement through Homepage settings;
+    - the All entries and Reports pages.
+  - Employee: save an entry through the New entry form, My history, raise a tool request.
+  - The full tool cycle: admin approves (stock −1), employee returns it as OK, admin closes it (stock back, condition OK).
+  - Admin deletes the machine, the tool, and the customer with its part, through their buttons.
+  - No server errors.
+  - All test rows and files were removed afterwards.
+- **The 2 failures are old bugs.** The live site (`main`) has the same code, and neither is caused by the move:
+  1. **The customer dropdown in a New entry row does not open.** `toggleCustomDropdown('customer', …)` looks for `customer-dropdown-N`, but the row's element is `cust-dropdown-N`. Picking the part still fills its customer.
+  2. **"Today's entries" is not redrawn.**
+     - After saving, `employee.js` calls `addLiveTerminalLog`, which exists only inside `app.js`, so the refresh stops there.
+     - On a page reload, `app.js` calls `populateDatalists()`, which also exists only inside `dropdown.js`, and stops before `renderTodayEntriesTable()`.
+     - The entries are saved either way, and they appear, with a working delete button, after logging in again (checked).
+  - Neither is fixed here: Gruvfix changes are made only when asked.
+
 **Phase 3: production (only when you name it)**
 - Choose the plan.
 - Freeze writes on the live site, dump the live data, load it into production and compare counts.
