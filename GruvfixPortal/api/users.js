@@ -47,7 +47,11 @@ export default handler(async (req, res) => {
     } else if (!existing) {
       return send(res, 400, { error: 'Password must be at least 6 characters.' });
     }
-    const { error } = await db().from('users').upsert(row, { onConflict: 'empid' });
+    // Update an existing user in place (an insert-or-update would trip the NOT NULL password_hash check
+    // when the password is left unchanged); insert a new one.
+    const { error } = existing
+      ? await db().from('users').update(row).eq('empid', dbEmpid)
+      : await db().from('users').insert(row);
     if (error) throw error;
     return send(res, 200, { user: publicUser(row) });
   }
