@@ -28,3 +28,6 @@ build/
 # Config & Agent Keys
 .agents/mcp_config.json
 .vercel
+
+# Amplify Gen 3 build output
+/.amplify/
