@@ -143,10 +143,13 @@ A changed value takes effect on the next deploy of that environment. Values are 
 - [x] Signed in as the account root user, which has every permission. Later: switch to an IAM user or Identity Center user with `AmplifyGen3ServiceAccess`.
 - [x] `aws amplifygen3 create --name gruvfix-portal --region ap-south-1` run in `GruvfixPortal/` (2027-01-01). It made the app, its IAM roles and the `preview` and `production` environments, and wrote `amplify.jsonc`. Not connected to Git, and nothing deployed yet.
 
-**Phase 1: host on Amplify preview, data still on TEST Supabase**
-- Add `server/index.js` and the Node.js adapter build.
-- Set the TEST Supabase values as preview vars, then `aws amplifygen3 deploy`.
-- Re-run the 20-check login browser run against the preview URL.
+**Phase 1: host on Amplify preview, data still on TEST Supabase (done 2027-01-01)**
+- [x] Added `server/index.js`, an Express 5 app that mounts the 4 existing `api/` handlers unchanged. The build in `amplify.jsonc` now runs `npx @aws-amplifygen3/adapter-nodejs build --entrypoint server/index.js --route /api --static-dir dist`, writing to `.amplify` (ignored in Git).
+- [x] Local adapter build packaged it as planned: `^/api(?:/.*)?$` goes to the Node 24 server and everything else to the static files. The local server against TEST Supabase answered `/api/me` 401, `/api/users` with employees only, a wrong login 401, `GET /api/login` 405 and an unknown route 404.
+- [x] Set on `preview` only: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `SUPABASE_URL` (all TEST values), plus `SUPABASE_SERVICE_ROLE_KEY` and `SESSION_SECRET` as secrets. `production` has no settings yet.
+- [x] `aws amplifygen3 deploy --env preview` succeeded (deployment `ckq2e2yf4v`, 21 s) at `https://preview-reqm--gruvfix-portal.amplify.app`. The same API probes pass over the internet, and the browser bundle contains only the TEST project reference.
+- [x] The 20-check login browser run passed against the preview URL, 20/20. The only page error is the old `populateDatalists is not defined`, which also happens on live.
+- The preview URL is public, like the TEST Vercel site, and shows TEST data only.
 
 **Phase 2: database and storage on Amplify preview**
 - Write `migrations/`, `local run` them, deploy, and load the TEST data.
