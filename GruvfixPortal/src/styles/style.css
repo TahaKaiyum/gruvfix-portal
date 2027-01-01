@@ -3387,3 +3387,10 @@ input:checked + .slider-toggle:before {
 .status-badge.cpi-st-ready { background-color: #e6f4ea; color: #137333; }
 .status-badge.cpi-st-pickup,
 .status-badge.cpi-st-other { background-color: #f3f4f6; color: #374151; }
+.cpi-orders-table { font-size: 12.5px; }
+.cpi-orders-table th, .cpi-orders-table td { padding-left: 10px; padding-right: 10px; }
+.cpi-orders-table td:nth-child(2) { max-width: 190px; }
+.cpi-orders-table .cpi-desc { max-width: 190px; word-break: break-word; }
+.cpi-orders-table .status-badge { white-space: nowrap; }
+.cpi-orders-table td:first-child, .cpi-orders-table td:nth-child(6) { white-space: nowrap; }
+.cpi-move-select { max-width: 150px; }

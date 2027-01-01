@@ -306,6 +306,17 @@ Feature: CPI Orders
   - A deactivated user is logged out on the next page load.
   - An employee cannot manage users (403), and their user list has no emails.
   - No password or hash appeared in any API or database response.
-- [ ] CPI Orders on TEST against CPI TEST: list matches CPI's Gruvfix tab, no money fields; admin move shows in CPI with audit entry; employee has no controls; 401/403/409 cases
+- [x] CPI Orders on the Amplify TEST site against CPI TEST (2027-01-01), browser run 27/27:
+  - Employee and admin both see all 185 open Gruvfix lines from CPI, with the specified columns and
+    no money fields (CPI sends only the allow-listed fields). Status filter, search, refresh and a
+    reload work. The browser never calls CPI directly; the key stays on the server.
+  - Employee: no move controls, and a direct POST returns 403. Not logged in: 401 for list and move.
+  - Admin: the move choices are exactly CPI's `nextStatuses`; lines with none show "In CPI". A stale
+    status returns CPI's 409 "Status has changed in CPI, please refresh"; a malformed line id is 400.
+  - Real move through the screen, with the confirm step: `o-27577` (PO CPIPO260599 / 00010,
+    33100006542001-00, qty 2) from Under Production to Ready for Dispatch. CPI's list shows the new
+    status, and repeating the move returns 409. It stays moved on CPI TEST (the API is forward-only).
+  - Full portal click-through still 37/37.
+- [ ] The move's audit entry seen in CPI's History as "Gruvfix portal – Administrator" (CPI's own tests cover the label)
 - [ ] TEST: checked by the user
 - [ ] Live: only when the release is named explicitly (order as in section 7)
