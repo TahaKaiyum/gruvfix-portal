@@ -41,6 +41,7 @@ function switchAdminTab(tabId) {
             'tools': 'Tools & Inventory',
             'machines': 'Machines Equipment Master',
             'tool-requests': 'Tool Requests Control',
+            'cpi-orders': 'CPI Orders',
             'reports': 'Performance Reports',
             'homepage-config': 'Homepage Settings'
         };
@@ -68,6 +69,8 @@ function switchAdminTab(tabId) {
         renderReportsPreview();
     } else if (tabId === 'homepage-config') {
         renderHomepageConfig();
+    } else if (tabId === 'cpi-orders') {
+        window.openCpiOrders?.('admin');
     }
 }
 

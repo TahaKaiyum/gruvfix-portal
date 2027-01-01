@@ -3368,3 +3368,22 @@ input:checked + .slider-toggle:before {
     }
 }
 
+
+/* CPI ORDERS (issue #76) */
+.cpi-summary { font-size: 12px; color: var(--text-light); margin: 4px 0 10px; min-height: 16px; }
+.cpi-orders-table td { vertical-align: top; }
+.cpi-muted { font-size: 11px; color: var(--text-light); }
+.cpi-desc { max-width: 260px; }
+.cpi-overdue { color: #b91c1c; font-weight: 600; }
+.cpi-error { color: #b91c1c; }
+.cpi-filter { max-width: 180px; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; background-color: #ffffff; }
+.cpi-refresh { padding: 8px 14px; }
+.cpi-move-select { padding: 5px 8px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px; background: #ffffff; }
+.cpi-move-btn { padding: 6px 12px; font-size: 11px; font-weight: 700; margin-left: 6px; }
+.cpi-move-btn:disabled { opacity: 0.6; cursor: wait; }
+.status-badge.cpi-st-plan { background-color: #fef3c7; color: #92400e; }
+.status-badge.cpi-st-stock { background-color: #ede9fe; color: #5b21b6; }
+.status-badge.cpi-st-prod { background-color: #e8f0fe; color: #1a73e8; }
+.status-badge.cpi-st-ready { background-color: #e6f4ea; color: #137333; }
+.status-badge.cpi-st-pickup,
+.status-badge.cpi-st-other { background-color: #f3f4f6; color: #374151; }

@@ -13,13 +13,15 @@ const ROLE_ROUTES = {
         '#/admin/all-entries',
         '#/admin/reports',
         '#/admin/tool-requests',
+        '#/admin/cpi-orders',
         '#/admin/homepage-config'
     ],
     employee: [
         '#/operator',
         '#/operator/new-entry',
         '#/operator/my-history',
-        '#/operator/tool-requests'
+        '#/operator/tool-requests',
+        '#/operator/cpi-orders'
     ]
 };
 

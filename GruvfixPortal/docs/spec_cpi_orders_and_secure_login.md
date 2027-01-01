@@ -122,13 +122,17 @@ its own server functions, so both apps always show the same status.
   "No money figures").
 
 ### `[FR-06]` Server functions that talk to CPI
+> **Since the Amplify move (#80):** these are routes on the portal's Express server (`api/cpi-orders.js`),
+> and `CPI_API_BASE_URL` / `CPI_INTEGRATION_KEY` are Amplify environment variables (the key as a
+> secret), set per environment: preview → CPI TEST, production → CPI PROD at the release.
+
 * `GET /api/cpi-orders` needs any valid session. It calls CPI's
   `GET /api/integrations/gruvfix/orders`.
 * `POST /api/cpi-orders/status { lineId, newStatus, expectedStatus, remarks? }`:
   * It needs an **admin** session.
   * It adds `changedBy: { name, empid }` from the session, never from the browser.
   * It calls CPI's `PATCH /api/integrations/gruvfix/lines/:lineId/status`.
-* Both send `X-Integration-Key: <CPI_INTEGRATION_KEY>`. The key is read from the Vercel env and
+* Both send `X-Integration-Key: <CPI_INTEGRATION_KEY>`. The key is read from the server env and
   never sent to the browser.
 * CPI's error messages are passed back to the page as-is. For example, 409 comes back as "Status
   has changed in CPI, please refresh", and the due-date rule comes back as CPI's own wording.
