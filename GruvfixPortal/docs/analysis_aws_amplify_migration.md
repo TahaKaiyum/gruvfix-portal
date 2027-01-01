@@ -1,6 +1,6 @@
 # Analysis: moving the Gruvfix portal to AWS Amplify Gen 3
 
-Issue: #80. Status: **analysis only, nothing migrated yet.** Date: 2027-01-01.
+Issue: #80. Status: **Phase 1 done on Amplify preview (site and `/api` on Amplify, data still on TEST Supabase). Nothing on Amplify production.** Date: 2027-01-01.
 
 ## Summary
 
