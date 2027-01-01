@@ -1,62 +1,65 @@
 /**
  * @file authService.js
- * @description Authentication service managing database queries and credential validations.
+ * @description Talks to the portal's server functions for login, session and user management
+ * (spec_cpi_orders_and_secure_login.md, FR-03/FR-04). Passwords are checked on the server against their
+ * bcrypt hash; the browser never downloads the users table or any password.
  */
 
-export const authService = {
-    /**
-     * Checks if the username exists in the loaded users array.
-     * @param {string} username 
-     * @param {string} role - 'admin' or 'employee'
-     * @param {Array} usersList 
-     * @returns {Object|null}
-     */
-    findUser(username, role, usersList) {
-        if (!usersList) return null;
-        return usersList.find(u => {
-            if (role === 'admin') {
-                return u.email.toLowerCase() === username.toLowerCase() && u.role === 'admin';
-            } else {
-                return u.empid.toLowerCase() === username.toLowerCase() && u.role === 'employee';
-            }
-        });
-    },
-
-    /**
-     * Checks if password is correct.
-     * @param {Object} user 
-     * @param {string} password 
-     * @returns {boolean}
-     */
-    verifyPassword(user, password) {
-        return user && user.password === password;
-    },
-
-    /**
-     * Queries Supabase to verify if a user is active.
-     * Used on page startup/restore validation.
-     * @param {string} identifier - email for admin, empid for employee
-     * @param {string} role 
-     * @returns {Promise<boolean>}
-     */
-    async isUserActiveInDb(identifier, role) {
-        if (typeof window.supabaseClient === 'undefined' || !window.supabaseClient) {
-            return true; // Fallback to local cache validation if offline/no client
-        }
-        
-        try {
-            const queryField = role === 'admin' ? 'email' : 'empid';
-            const { data, error } = await window.supabaseClient
-                .from('users')
-                .select('active')
-                .eq(queryField, identifier)
-                .single();
-                
-            if (error || !data) return false;
-            return data.active === true;
-        } catch (err) {
-            console.warn("Offline or database connection failed during startup check. Fallback to cached state.");
-            return true; // Graceful fallback
-        }
+async function request(method, path, payload) {
+    const res = await fetch(path, {
+        method,
+        credentials: 'same-origin',
+        headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+        body: payload ? JSON.stringify(payload) : undefined,
+    });
+    const data = res.status === 204 ? null : await res.json().catch(() => null);
+    if (!res.ok) {
+        const err = new Error((data && data.error) || `Request failed (${res.status})`);
+        err.status = res.status;
+        throw err;
     }
+    return data;
+}
+
+export const authService = {
+    /** Signs in. Resolves to the user ({ empid, name, email, role, active }) or throws with the server's message. */
+    async login(username, password, role) {
+        const data = await request('POST', '/api/login', { username, password, role });
+        return data.user;
+    },
+
+    async logout() {
+        try { await request('POST', '/api/logout'); } catch { /* the local session is cleared either way */ }
+    },
+
+    /**
+     * Checks the session with the server on page load.
+     * @returns {Promise<Object|null|undefined>} the user, null when the session is invalid or the account
+     * is deactivated, or undefined when the server could not be reached (keeps the existing offline fallback).
+     */
+    async currentUser() {
+        try {
+            const data = await request('GET', '/api/me');
+            return data.user;
+        } catch (err) {
+            if (err.status === 401) return null;
+            console.warn("Could not reach the server to check the session. Using the cached session.");
+            return undefined;
+        }
+    },
+
+    /** Users visible to the current login (no passwords). Not logged in: active employees' ID and name only. */
+    async listUsers() {
+        return request('GET', '/api/users');
+    },
+
+    /** Admin only. password may be empty when editing, to keep the current one. */
+    async saveUser(userObj) {
+        return request('POST', '/api/users', userObj);
+    },
+
+    /** Admin only. */
+    async deleteUser(empid) {
+        return request('DELETE', `/api/users?empid=${encodeURIComponent(empid)}`);
+    },
 };

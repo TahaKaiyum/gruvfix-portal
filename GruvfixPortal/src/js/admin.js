@@ -692,7 +692,7 @@ async function saveUserModal(e) {
         empid: role === 'admin' ? '' : empid,
         name: email.split('@')[0],
         email,
-        password: password || (index !== -1 ? users[index].password : ''),
+        password: password || '', // empty when editing = keep the current password (server-side)
         role,
         active
     };

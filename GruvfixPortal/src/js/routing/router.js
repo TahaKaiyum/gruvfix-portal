@@ -5,6 +5,7 @@
 
 import { routeGuards } from './routeGuards.js';
 import { SessionManager } from '../services/SessionManager.js';
+import { authService } from '../services/authService.js';
 import { SidebarRenderer } from '../components/SidebarRenderer.js';
 
 export const HashRouter = {
@@ -86,24 +87,12 @@ export const HashRouter = {
      * @returns {Promise<boolean>}
      */
     async verifyUserStatus(session) {
-        if (typeof window.supabaseClient === 'undefined' || !window.supabaseClient) {
-            return true; // Graceful fallback
-        }
-        try {
-            const queryField = session.role === 'admin' ? 'email' : 'empid';
-            const identifier = session.role === 'admin' ? session.email : session.empid;
-            
-            const { data, error } = await window.supabaseClient
-                .from('users')
-                .select('active')
-                .eq(queryField, identifier)
-                .single();
-                
-            if (error || !data) return false;
-            return data.active === true;
-        } catch (err) {
-            return true; // Graceful offline/network error fallback
-        }
+        // The server checks the session cookie and that the account is still active (spec FR-03).
+        // A session saved before the secure-login change has no cookie, so it is sent back to login.
+        const user = await authService.currentUser();
+        if (user === undefined) return true; // Server unreachable: keep the existing offline fallback
+        if (!user) return false;
+        return true;
     },
 
     transitionView(toPageId) {

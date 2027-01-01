@@ -26,11 +26,10 @@ export function switchRole(role) {
         if (formInstruction) formInstruction.textContent = 'LOGIN WITH ADMIN EMAIL';
         if (labelUsername) labelUsername.textContent = 'EMAIL';
         
-        const dbAdmin = typeof window.users !== 'undefined' ? window.users.find(u => u.role === 'admin' && u.active) : null;
-        const defaultAdminEmail = dbAdmin ? dbAdmin.email : 'admin@gruvfix.com';
+        // The user list is no longer sent to the browser before login, so nothing real is pre-filled.
         if (inputUsername) {
-            inputUsername.placeholder = defaultAdminEmail;
-            inputUsername.value = defaultAdminEmail;
+            inputUsername.placeholder = 'admin@gruvfix.com';
+            inputUsername.value = '';
         }
     } else {
         if (tabAdmin) tabAdmin.classList.remove('active');
@@ -38,11 +37,9 @@ export function switchRole(role) {
         if (formInstruction) formInstruction.textContent = 'LOGIN WITH EMPLOYEE ID';
         if (labelUsername) labelUsername.textContent = 'EMPLOYEE ID';
         
-        const dbEmp = typeof window.users !== 'undefined' ? window.users.find(u => u.role === 'employee' && u.active) : null;
-        const defaultEmpId = dbEmp ? dbEmp.empid : 'EMP001';
         if (inputUsername) {
-            inputUsername.placeholder = 'e.g., ' + defaultEmpId;
-            inputUsername.value = defaultEmpId;
+            inputUsername.placeholder = 'e.g., EMP001';
+            inputUsername.value = '';
         }
     }
     
@@ -68,29 +65,27 @@ export function fillCreds(username, password) {
 /**
  * Performs user validation and launches dashboard workspace.
  */
-export function handleLogin(e) {
+export async function handleLogin(e) {
     e.preventDefault();
     
     const username = document.getElementById('login-username').value.trim();
     const password = document.getElementById('login-password').value;
+    const submitBtn = e.target && e.target.querySelector ? e.target.querySelector('button[type="submit"]') : null;
     
-    // Find user in window.users array via authService
-    const user = authService.findUser(username, window.currentRole, window.users);
-    
-    if (!user) {
-        window.showToast(`Invalid ${window.currentRole} credentials.`, 'error');
+    // The server checks the password against its hash and sets the session cookie.
+    let user;
+    try {
+        if (submitBtn) submitBtn.disabled = true;
+        user = await authService.login(username, password, window.currentRole || 'admin');
+    } catch (err) {
+        window.showToast(err.message || 'Login failed. Please try again.', 'error');
         return;
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
     
-    if (!authService.verifyPassword(user, password)) {
-        window.showToast('Incorrect password. Please try again.', 'error');
-        return;
-    }
-    
-    if (!user.active) {
-        window.showToast('This account has been deactivated. Please contact your system administrator.', 'error');
-        return;
-    }
+    // The user list is only sent after login, so load it now for the dashboards.
+    if (typeof window.loadUsers === 'function') await window.loadUsers();
     
     // Successful Login
     window.isLoggedIn = true;
@@ -120,6 +115,7 @@ export function handleLogin(e) {
  * Resets user context and redirects to login view.
  */
 export function logout() {
+    authService.logout();
     window.isLoggedIn = false;
     window.loggedInUser = null;
     SessionManager.clearSession();
