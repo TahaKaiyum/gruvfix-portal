@@ -55,7 +55,7 @@ its own server functions, so both apps always show the same status.
 | | Live (unchanged) | TEST |
 |---|---|---|
 | Database | Supabase `gruvfix-db` (ref `wrknmeifvyowuifompms`) | Supabase `gruvfix-portal-test` (ref `mqvduynmturouwdvjdxz`) — **created 2027-01-01** |
-| Site | `gruvfix-portal.vercel.app`, built from `main` | Vercel `gruvfix-portal-test` → `gruvfix-portal-test.vercel.app`, built from a new `test` branch |
+| Site | `gruvfix-portal.vercel.app`, built from `main` | Vercel `gruvfix-portal-test` → `gruvfix-portal-test.vercel.app`, built from `test` — **live 2027-01-01** |
 | Talks to CPI | CPI PROD (only at the PROD release) | CPI TEST |
 
 * **TEST database (done):**
@@ -284,7 +284,7 @@ Feature: CPI Orders
 - [x] GitHub issue created and linked (#76)
 - [ ] Spec reviewed by the user
 - [x] TEST database `gruvfix-portal-test` created and loaded (FR-01; 2027-01-01)
-- [ ] TEST site `gruvfix-portal-test.vercel.app` built from `test`, pointing at the TEST database; live unchanged
+- [x] TEST site `gruvfix-portal-test.vercel.app` (Vercel project `gruvfix-portal-test`, team Gruvfix) deployed from `test` after PR #78 (Supabase URL/key from build env), pointing at the TEST database. Browser check: admin and employee log in, 487 parts, all requests to TEST Supabase. Live unchanged (same bundle). Live project given `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` so PR #78 is safe when it reaches `main`. Deploys are by CLI until GitHub is connected to the Vercel login (2027-01-01)
 - [ ] `secure_users.sql` on TEST; admin and employee log in with their existing TEST passwords; no password or hash in any response; anon read of `users` returns nothing
 - [ ] CPI Orders on TEST against CPI TEST: list matches CPI's Gruvfix tab, no money fields; admin move shows in CPI with audit entry; employee has no controls; 401/403/409 cases
 - [ ] TEST: checked by the user
