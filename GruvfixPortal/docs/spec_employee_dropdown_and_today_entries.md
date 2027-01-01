@@ -44,8 +44,8 @@ Scenario: Today's entries show after a reload
 ```
 
 ## 5. Verification
-- [ ] Customer dropdown opens and picking a customer works (click-through test on Amplify TEST)
-- [ ] A saved entry appears in "Today's entries" straight away
-- [ ] The entry is still listed after a reload
-- [ ] No page errors in the console
-- [ ] Full click-through test passes
+- [x] Customer dropdown opens and picking a customer works (click-through test on Amplify TEST)
+- [x] A saved entry appears in "Today's entries" straight away
+- [x] The entry is still listed after a reload
+- [x] No page errors in the console
+- [x] Full click-through test passes: 37/37 on Amplify TEST (deployment `6h3cpcmdnz`), test data removed afterwards
