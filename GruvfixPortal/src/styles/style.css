@@ -3389,8 +3389,14 @@ input:checked + .slider-toggle:before {
 .status-badge.cpi-st-other { background-color: #f3f4f6; color: #374151; }
 .cpi-orders-table { font-size: 12.5px; }
 .cpi-orders-table th, .cpi-orders-table td { padding-left: 10px; padding-right: 10px; }
-.cpi-orders-table td:nth-child(2) { max-width: 190px; }
+.cpi-orders-table td.cpi-cust { max-width: 190px; }
 .cpi-orders-table .cpi-desc { max-width: 190px; word-break: break-word; }
 .cpi-orders-table .status-badge { white-space: nowrap; }
-.cpi-orders-table td:first-child, .cpi-orders-table td:nth-child(6) { white-space: nowrap; }
+.cpi-orders-table td.cpi-po, .cpi-orders-table td.cpi-due { white-space: nowrap; }
 .cpi-move-select { max-width: 150px; }
+
+/* CPI JOBS (issue #93) */
+.cpi-orders-table th.cpi-check, .cpi-orders-table td.cpi-check { width: 28px; padding-right: 0; }
+.cpi-job-id { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; color: var(--primary-dark, #14532d); white-space: nowrap; }
+.cpi-create-btn { padding: 8px 14px; }
+.cpi-create-btn:disabled { opacity: 0.5; cursor: not-allowed; }

@@ -9,8 +9,8 @@
 
 // One state object per view: the admin and operator dashboards each have their own copy of the page.
 const views = {
-    admin: { root: 'admin-view-cpi-orders', canMove: true, lines: [], loaded: false, loading: false, error: '' },
-    employee: { root: 'view-cpi-orders', canMove: false, lines: [], loaded: false, loading: false, error: '' },
+    admin: { root: 'admin-view-cpi-orders', canMove: true, lines: [], loaded: false, loading: false, error: '', selected: new Set() },
+    employee: { root: 'view-cpi-orders', canMove: false, lines: [], loaded: false, loading: false, error: '', selected: new Set() },
 };
 
 const STATUS_BADGE = {
@@ -60,8 +60,14 @@ function ensureSkeleton(view) {
                 <select id="${id}-status" class="table-search-input cpi-filter" aria-label="Filter by status">
                     <option value="all">All statuses</option>
                 </select>
-                <input type="text" id="${id}-search" class="table-search-input" placeholder="Search PO, part or customer..." aria-label="Search CPI orders">
+                <select id="${id}-jobs" class="table-search-input cpi-filter" aria-label="Filter by job">
+                    <option value="all">All lines</option>
+                    <option value="with">With Job ID</option>
+                    <option value="without">Without Job ID</option>
+                </select>
+                <input type="text" id="${id}-search" class="table-search-input" placeholder="Search Job ID, PO, part or customer..." aria-label="Search CPI orders">
                 <button type="button" id="${id}-refresh" class="btn-reset cpi-refresh">Refresh</button>
+                ${views[view].canMove ? `<button type="button" id="${id}-create" class="btn-save cpi-create-btn" disabled>Create Job</button>` : ''}
             </div>
         </div>
         <div class="cpi-summary" id="${id}-summary"></div>
@@ -69,6 +75,8 @@ function ensureSkeleton(view) {
             <table class="data-table cpi-orders-table">
                 <thead>
                     <tr>
+                        ${views[view].canMove ? `<th class="cpi-check"><input type="checkbox" id="${id}-all" aria-label="Select all lines without a job"></th>` : ''}
+                        <th>Job ID</th>
                         <th>PO / Sl No</th>
                         <th>Customer</th>
                         <th>Part No</th>
@@ -87,6 +95,21 @@ function ensureSkeleton(view) {
     el(view, 'status').addEventListener('change', () => renderCpiOrders(view));
     el(view, 'search').addEventListener('input', () => renderCpiOrders(view));
     el(view, 'refresh').addEventListener('click', () => loadCpiOrders(view));
+    el(view, 'jobs').addEventListener('change', () => renderCpiOrders(view));
+    if (views[view].canMove) {
+        el(view, 'create').addEventListener('click', () => createJobs(view));
+        el(view, 'all').addEventListener('change', (e) => {
+            const v = views[view];
+            for (const l of visibleLines(view)) if (!l.jobId) { if (e.target.checked) v.selected.add(l.lineId); else v.selected.delete(l.lineId); }
+            renderCpiOrders(view);
+        });
+        el(view, 'tbody').addEventListener('change', (e) => {
+            const box = e.target.closest('input[data-select]');
+            if (!box) return;
+            if (box.checked) views[view].selected.add(box.dataset.select); else views[view].selected.delete(box.dataset.select);
+            updateCreateButton(view);
+        });
+    }
     el(view, 'tbody').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-move]');
         if (btn) moveCpiLine(view, btn.dataset.move);
@@ -108,7 +131,7 @@ function renderCpiOrders(view) {
     const v = views[view];
     if (!ensureSkeleton(view)) return;
     const tbody = el(view, 'tbody');
-    const cols = v.canMove ? 9 : 8;
+    const cols = v.canMove ? 11 : 9;
     const summary = el(view, 'summary');
 
     if (v.loading && !v.loaded) {
@@ -122,11 +145,7 @@ function renderCpiOrders(view) {
         return;
     }
 
-    const status = el(view, 'status').value;
-    const q = el(view, 'search').value.trim().toLowerCase();
-    const rows = v.lines.filter((l) => (status === 'all' || l.status === status) &&
-        (!q || [l.poNumber, l.poSlNo, l.printPartNo, l.internalCode, l.customer, l.description]
-            .some((f) => String(f || '').toLowerCase().includes(q))));
+    const rows = visibleLines(view);
 
     const totalQty = rows.reduce((s, l) => s + (Number(l.qty) || 0), 0);
     summary.textContent = `${rows.length} of ${v.lines.length} lines • ${totalQty} qty${v.loading ? ' • refreshing...' : ''}`;
@@ -145,18 +164,75 @@ function renderCpiOrders(view) {
                </select>
                <button type="button" class="btn-save cpi-move-btn" data-move="${esc(l.lineId)}">Move</button>`
             : '<span class="cpi-muted">In CPI</span>'}</td>`;
+        const checkCell = !v.canMove ? '' : `<td class="cpi-check">${l.jobId ? ''
+            : `<input type="checkbox" data-select="${esc(l.lineId)}" aria-label="Select ${esc(l.poNumber)} / ${esc(l.poSlNo)}" ${v.selected.has(l.lineId) ? 'checked' : ''}>`}</td>`;
         return `<tr data-line="${esc(l.lineId)}">
-            <td><strong>${esc(l.poNumber)}</strong><div class="cpi-muted">${esc(l.poSlNo)}${l.splitId ? ' • split' : ''}</div></td>
-            <td>${esc(l.customer)}</td>
+            ${checkCell}
+            <td class="cpi-job">${l.jobId ? `<span class="cpi-job-id">${esc(l.jobId)}</span>` : '<span class="cpi-muted">—</span>'}</td>
+            <td class="cpi-po"><strong>${esc(l.poNumber)}</strong><div class="cpi-muted">${esc(l.poSlNo)}${l.splitId ? ' • split' : ''}</div></td>
+            <td class="cpi-cust">${esc(l.customer)}</td>
             <td>${esc(l.printPartNo)}<div class="cpi-muted">${esc(l.internalCode)}</div></td>
             <td class="cpi-desc">${esc(l.description)}</td>
             <td style="text-align: right;">${esc(l.qty)}${l.orderQty && l.orderQty !== l.qty ? `<div class="cpi-muted">of ${esc(l.orderQty)}</div>` : ''}</td>
-            <td class="${overdue ? 'cpi-overdue' : ''}">${esc(formatDate(l.dueDate)) || '<span class="cpi-muted">—</span>'}</td>
+            <td class="cpi-due${overdue ? ' cpi-overdue' : ''}">${esc(formatDate(l.dueDate)) || '<span class="cpi-muted">—</span>'}</td>
             <td>${l.urgent ? '<span class="status-badge rework">Urgent</span>' : ''}</td>
             <td><span class="status-badge ${STATUS_BADGE[l.status] || 'cpi-st-other'}">${esc(l.status)}</span></td>
             ${moveCell}
         </tr>`;
     }).join('');
+    updateCreateButton(view);
+}
+
+function visibleLines(view) {
+    const v = views[view];
+    const status = el(view, 'status').value;
+    const jobs = el(view, 'jobs').value;
+    const q = el(view, 'search').value.trim().toLowerCase();
+    return v.lines.filter((l) => (status === 'all' || l.status === status) &&
+        (jobs === 'all' || (jobs === 'with' ? !!l.jobId : !l.jobId)) &&
+        (!q || [l.jobId, l.poNumber, l.poSlNo, l.printPartNo, l.internalCode, l.customer, l.description]
+            .some((f) => String(f || '').toLowerCase().includes(q))));
+}
+
+function updateCreateButton(view) {
+    const v = views[view];
+    if (!v.canMove) return;
+    // Drop selections that no longer apply (the line got a job or left CPI's list).
+    const open = new Set(v.lines.filter((l) => !l.jobId).map((l) => l.lineId));
+    for (const id of [...v.selected]) if (!open.has(id)) v.selected.delete(id);
+    const btn = el(view, 'create');
+    const n = v.selected.size;
+    btn.disabled = n === 0 || v.creating;
+    btn.textContent = v.creating ? 'Creating...' : (n ? `Create Job (${n})` : 'Create Job');
+    const all = el(view, 'all');
+    const candidates = visibleLines(view).filter((l) => !l.jobId);
+    all.checked = candidates.length > 0 && candidates.every((l) => v.selected.has(l.lineId));
+    all.disabled = candidates.length === 0;
+}
+
+async function createJobs(view) {
+    const v = views[view];
+    const lineIds = [...v.selected];
+    if (!lineIds.length || v.creating) return;
+    if (!window.confirm(`Create ${lineIds.length} job${lineIds.length > 1 ? 's' : ''} from the selected CPI line${lineIds.length > 1 ? 's' : ''}?\n\nEach line gets its own Job ID and is saved in the Gruvfix database.`)) return;
+    v.creating = true;
+    updateCreateButton(view);
+    try {
+        const data = await window.dataApi('POST', '/api/cpi-jobs', { lineIds });
+        for (const job of data.created || []) {
+            const line = v.lines.find((l) => l.lineId === job.cpi_line_id);
+            if (line) line.jobId = job.job_id;
+        }
+        v.selected.clear();
+        const made = (data.created || []).length;
+        const skipped = (data.skipped || []).length;
+        window.showToast(`${made} job${made === 1 ? '' : 's'} created${skipped ? `, ${skipped} skipped` : ''}.`, made ? 'success' : 'error');
+    } catch (err) {
+        window.showToast(err.message || 'Could not create jobs.', 'error');
+    } finally {
+        v.creating = false;
+        renderCpiOrders(view);
+    }
 }
 
 async function loadCpiOrders(view) {
