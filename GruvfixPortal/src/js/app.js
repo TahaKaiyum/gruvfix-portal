@@ -109,9 +109,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     // Initialize filter dropdowns
     populateFilterDropdowns();
     
-    // Populate datalists for searchable comboboxes
-    populateDatalists();
-    
     // Reset Employee Form
     resetForm();
     
@@ -228,6 +225,7 @@ function addLiveTerminalLog(text, tag = 'success') {
         logEl.children[0].remove();
     }
 }
+window.addLiveTerminalLog = addLiveTerminalLog;
 
 // Global helper for homepage metrics
 function updateHomepageMetrics() {
