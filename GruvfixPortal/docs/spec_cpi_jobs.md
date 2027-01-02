@@ -148,3 +148,96 @@ Scenario: CPI status kept current
 - [x] Full click-through still passes (37/37); test data removed afterwards (the 2 jobs are kept as TEST data)
 - [ ] Checked by the user on TEST
 - [ ] Live: only at a named release (migration + code together)
+
+---
+
+# Phase 2: job in CPI's History, Job ID on New Entry, Under Production on save
+
+* **GitHub Issue**: [#95](https://github.com/TahaKaiyum/gruvfix-portal/issues/95).
+* **CPI side**: cbepremier/Coimbatore-Premier-Industries #320, `docs/gruvfix-job-history-story.md`.
+
+## Decisions (confirmed by the user, 2027-01-02)
+* An entry logged against a job has Customer = **CPI**, the Gruvfix customer this work is done for.
+  CPI's end customer stays on the job.
+* The Job ID is **optional** on New Entry. Other work is logged exactly as before.
+
+## Functional Requirements
+
+### `[FR-06]` Job creation shown in CPI's History
+* After a job is saved, the server calls CPI
+  `POST /api/integrations/gruvfix/lines/:lineId/job { jobId, changedBy }`. `changedBy` is the admin,
+  taken from the session.
+* The call is recorded in `cpi_jobs.cpi_history_at`. If CPI could not be reached, the job is still
+  saved, and the call is retried when the CPI Orders list next loads. CPI records each Job ID once per
+  line, so a retry never duplicates.
+
+### `[FR-07]` Job ID on New Entry
+* Each part row gets a **Job ID** picker: "No job", then the open jobs, shown as Job ID · part no.
+* Open jobs are those whose CPI status is Yet to Plan, In House Stock or Under Production, and whose job
+  status is Open or In Progress.
+* Picking a job fills in:
+  * Customer = `CPI`;
+  * Part # = the job's CPI part no;
+  * component = the job's description.
+
+  The Part # and Customer pickers are then locked for that row. Choosing "No job" unlocks them and
+  clears the row.
+* The jobs reach the page with the rest of the portal data (`/api/state`, logged-in users only).
+
+### `[FR-08]` Saving an entry with a job
+* `logs.job_id` is a new column that references `cpi_jobs.job_id`.
+* The server checks the job exists and overwrites the entry's customer, part and component from the
+  job. It never trusts the browser for these.
+* **Under Production:** when a new entry with a job is saved and the job's CPI status is Yet to Plan or
+  In House Stock, the server moves the CPI line to **Under Production**.
+  * The move is recorded by the operator (`changedBy` = the logged-in user), so CPI's History shows
+    "Gruvfix portal – <operator>".
+  * If CPI reports the status changed, the server re-reads the line and moves it only if it is still
+    before Under Production.
+  * The job's `cpi_status` is updated and `job_status` becomes **In Progress**.
+* **Entries are never lost to CPI problems.** The entry is saved first. If the CPI move fails, the
+  answer says so and the operator gets a warning, but the entry stays saved. The move is tried again
+  on that job's next entry.
+* Entries for jobs already at Under Production or later don't change anything in CPI.
+
+## Database (migration `<ts>_cpi_jobs_phase2.sql`)
+```sql
+alter table public.cpi_jobs add column cpi_history_at timestamptz;
+alter table public.cpi_jobs drop constraint cpi_jobs_job_status_check;
+alter table public.cpi_jobs add constraint cpi_jobs_job_status_check check (job_status in ('Open', 'In Progress'));
+alter table public.logs add column job_id text references public.cpi_jobs (job_id) on update cascade on delete set null;
+create index logs_job_idx on public.logs (job_id);
+```
+
+## Acceptance Criteria
+```gherkin
+Scenario: Job creation in CPI History
+  When an admin creates a job for a CPI line
+  Then CPI's History for that order shows "Gruvfix Job Created" with the Job ID, by "Gruvfix portal – <admin>"
+
+Scenario: Operator logs work against a job
+  Given job Gruvfix-CPI-0127-Job000001 is at Yet to Plan
+  When an operator picks it on New Entry
+  Then Customer shows CPI and Part # shows the job's part, both locked
+  When they save the entry
+  Then the entry is saved with the Job ID
+  And the CPI line is at Under Production, by "Gruvfix portal – <operator>"
+  And the job is In Progress
+
+Scenario: CPI unreachable
+  Given CPI cannot be reached
+  When an operator saves an entry with a job
+  Then the entry is saved and a warning says CPI was not updated
+
+Scenario: Work without a job
+  When an operator logs work without picking a job
+  Then it is saved exactly as before and nothing changes in CPI
+```
+
+## Verification (phase 2)
+- [x] CPI #320 deployed on TEST (`POST /lines/:lineId/job` answers 401 without the key)
+- [x] Migration applied on the Amplify TEST site (deployment `fwjcjubjw0`, 2027-01-02)
+- [ ] Job created from the portal shows in CPI's History with the Job ID — CPI accepted all 3 jobs (`cpi_history_at` set, the two older ones by the retry on opening CPI Orders); the History screen itself not yet viewed (needs a cpiadmin login)
+- [x] Operator: picking a job fills CPI, the part and the description, locked; "No job" clears and unlocks; saved entry has the job (Job000002, L54008-A)
+- [x] CPI line moved to Under Production by the operator (o-28714); job In Progress; a second entry does not move it again; an unknown Job ID is refused (400); the operator sees a toast for the move and for a CPI failure
+- [x] Entry without a job unchanged; full click-through passes (37/37)

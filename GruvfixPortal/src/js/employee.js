@@ -80,6 +80,11 @@ function addPartRow() {
     const machOptions = machList.map(m => `<option value="${m.name}">${m.name}</option>`).join('');
 
     rowDiv.innerHTML = `
+        <div class="col-job">
+            <select id="job-select-${rowId}" onchange="handleJobChange(${rowId})" title="Optional: pick a CPI job to fill Part # and Customer">
+                ${jobOptionsHtml('')}
+            </select>
+        </div>
         <div class="col-part">
             <div class="custom-dropdown" id="part-dropdown-${rowId}">
                 <button type="button" class="custom-dropdown-trigger" id="part-trigger-${rowId}" onclick="toggleCustomDropdown('part', ${rowId}, event)">
@@ -192,6 +197,7 @@ function addPartRow() {
     
     partRows.push({
         id: rowId,
+        jobId: null,
         customer: '',
         partNo: '',
         component: '',
@@ -201,6 +207,81 @@ function addPartRow() {
     });
     
     updateSummary();
+}
+
+// ---- CPI Job ID picker (spec_cpi_jobs.md FR-07) ----
+function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function jobOptionsHtml(selected) {
+    const jobs = Array.isArray(window.cpiJobs) ? window.cpiJobs : [];
+    const opts = ['<option value="">No job</option>'];
+    jobs.forEach(j => {
+        // Every ID starts "Gruvfix-CPI-MMYY-"; show the Job number so it fits the column.
+        const text = `${j.job_id.split('-').pop()} · ${j.print_part_no || '—'}`;
+        const tip = `${j.job_id} · ${j.description || ''}`;
+        opts.push(`<option value="${escHtml(j.job_id)}"${j.job_id === selected ? ' selected' : ''} title="${escHtml(tip)}">${escHtml(text)}</option>`);
+    });
+    // Keep a picked job visible even if it dropped out of the open list.
+    if (selected && !jobs.some(j => j.job_id === selected)) {
+        opts.push(`<option value="${escHtml(selected)}" selected>${escHtml(selected)}</option>`);
+    }
+    return opts.join('');
+}
+
+function setRowLocked(rowId, locked) {
+    ['part', 'cust'].forEach(kind => {
+        const trigger = document.getElementById(`${kind}-trigger-${rowId}`);
+        if (trigger) {
+            trigger.disabled = locked;
+            trigger.classList.toggle('locked-by-job', locked);
+        }
+    });
+}
+
+function setRowLabel(kind, rowId, text, placeholder) {
+    const label = document.getElementById(`${kind}-label-${rowId}`);
+    if (!label) return;
+    label.textContent = text || placeholder;
+    label.style.color = text ? 'var(--text-dark)' : 'var(--text-light)';
+}
+
+function handleJobChange(rowId) {
+    const row = partRows.find(r => r.id === rowId);
+    const select = document.getElementById(`job-select-${rowId}`);
+    if (!row || !select) return;
+    select.title = select.value || 'Optional: pick a CPI job to fill Part # and Customer';
+    const job = (window.cpiJobs || []).find(j => j.job_id === select.value);
+    if (select.value && job) {
+        row.jobId = job.job_id;
+        row.customer = 'CPI';
+        row.partNo = job.print_part_no || '';
+        row.component = job.description || '';
+        setRowLabel('cust', rowId, row.customer, 'Select Customer');
+        setRowLabel('part', rowId, row.partNo, 'Select Part #');
+        setRowLocked(rowId, true);
+    } else {
+        // "No job": clear what the job filled in and unlock the fields.
+        if (row.jobId) {
+            row.customer = '';
+            row.partNo = '';
+            row.component = '';
+            setRowLabel('cust', rowId, '', 'Select Customer');
+            setRowLabel('part', rowId, '', 'Select Part #');
+        }
+        row.jobId = null;
+        setRowLocked(rowId, false);
+    }
+    updateSummary();
+}
+
+// Called by state.js whenever the open job list is reloaded.
+function refreshJobPickers() {
+    partRows.forEach(row => {
+        const select = document.getElementById(`job-select-${row.id}`);
+        if (select) select.innerHTML = jobOptionsHtml(row.jobId || '');
+    });
 }
 
 function deletePartRow(rowId) {
@@ -376,6 +457,7 @@ async function saveWorkEntries(e) {
             customer: rowCust,
             part: rowPart,
             component: row.component || '—',
+            jobId: row.jobId || null,
             process: process,
             qty: qtyVal,
             machine: machine,
@@ -396,7 +478,8 @@ async function saveWorkEntries(e) {
     
     if (savePromises.length > 0) {
         try {
-            await Promise.all(savePromises);
+            const results = await Promise.all(savePromises);
+            reportJobMoves(results);
             await window.syncFromServer();
         } catch (err) {
             console.error("Error saving to database:", err);
@@ -434,6 +517,18 @@ async function saveWorkEntries(e) {
     
     showToast(`Saved ${partRows.length} work entries!`);
     resetForm();
+}
+
+// Tells the operator what happened in CPI for entries saved against a job.
+function reportJobMoves(results) {
+    const cpi = (results || []).map(r => r && r.cpi).filter(Boolean);
+    const failed = cpi.filter(c => c.error);
+    const moved = cpi.filter(c => c.moved);
+    if (failed.length) {
+        showToast(`Entries saved, but CPI could not be updated: ${failed[0].error}`, 'error');
+    } else if (moved.length) {
+        showToast(`${moved.length} CPI job${moved.length > 1 ? 's' : ''} marked Under Production.`, 'success');
+    }
 }
 
 function renderTodayEntriesTable() {
@@ -660,6 +755,8 @@ export {
 
 // Bind functions to window for backward compatibility
 window.switchDashboardTab = switchDashboardTab;
+window.handleJobChange = handleJobChange;
+window.refreshJobPickers = refreshJobPickers;
 window.updateEmployeeStats = updateEmployeeStats;
 window.addPartRow = addPartRow;
 window.deletePartRow = deletePartRow;

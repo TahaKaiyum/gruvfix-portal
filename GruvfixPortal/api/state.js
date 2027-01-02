@@ -7,6 +7,7 @@
 import { query } from './_lib/db.js';
 import { sessionUser } from './_lib/session.js';
 import { send, handler } from './_lib/http.js';
+import { JOB_COLUMNS, OPEN_JOB_SQL } from './_lib/cpiJobs.js';
 
 const STATUS_LINE = /\n__status:\s*[^\n]+$/;
 
@@ -38,7 +39,7 @@ export default handler(async (req, res) => {
     });
   }
 
-  const [customers, machines, announcements, schedules, parts, tools, toolRequests, logs] = await Promise.all([
+  const [customers, machines, announcements, schedules, parts, tools, toolRequests, logs, cpiJobs] = await Promise.all([
     query('select * from public.customers'),
     query('select * from public.machines'),
     query('select * from public.announcements'),
@@ -47,6 +48,8 @@ export default handler(async (req, res) => {
     query('select * from public.tools'),
     query('select * from public.tool_requests'),
     query('select * from public.logs order by id desc'),
+    // #95: open CPI jobs, for the Job ID picker on New Entry
+    query(`select ${JOB_COLUMNS} from public.cpi_jobs where ${OPEN_JOB_SQL} order by job_no`),
   ]);
-  return send(res, 200, { customers, machines, announcements, schedules, parts, tools, toolRequests, logs });
+  return send(res, 200, { customers, machines, announcements, schedules, parts, tools, toolRequests, logs, cpiJobs });
 });
