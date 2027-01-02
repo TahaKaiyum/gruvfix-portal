@@ -6,7 +6,7 @@ import { requireUser, requireAdmin } from './_lib/session.js';
 import { send, body, handler } from './_lib/http.js';
 import { query } from './_lib/db.js';
 import { cpiLines } from './_lib/cpi.js';
-import { JOB_COLUMNS, jobIdsFor, createJob } from './_lib/cpiJobs.js';
+import { JOB_COLUMNS, jobIdsFor, createJob, recordJobInCpi } from './_lib/cpiJobs.js';
 
 const MAX_LINES = 200;
 
@@ -34,7 +34,11 @@ export default handler(async (req, res) => {
       const line = open.get(lineId);
       if (!line) { skipped.push({ lineId, reason: 'not an open Gruvfix line in CPI' }); continue; }
       const job = await createJob(line, admin);
-      if (job) created.push(job);
+      if (job) {
+        // #95 FR-06: show the job in CPI's History; retried on the next list load if CPI can't be reached.
+        job.cpiHistory = await recordJobInCpi(job, admin);
+        created.push(job);
+      }
       else skipped.push({ lineId, reason: 'already has a job' }); // created by someone else a moment ago
     }
     return send(res, created.length ? 201 : 200, { created, skipped });

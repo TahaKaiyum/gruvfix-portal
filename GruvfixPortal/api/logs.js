@@ -7,9 +7,10 @@
 import { direct, query, upsert } from './_lib/db.js';
 import { requireUser } from './_lib/session.js';
 import { send, body, handler } from './_lib/http.js';
+import { startJobWork } from './_lib/cpiJobs.js';
 
 const COLUMNS = ['id', 'date', 'hour', 'time_minutes', 'customer', 'part', 'component', 'process', 'qty',
-  'machine', 'status', 'file', 'locked', 'employee', 'shift'];
+  'machine', 'status', 'file', 'locked', 'employee', 'shift', 'job_id'];
 
 const forbidden = (message) => Object.assign(new Error(message), { status: 403 });
 
@@ -27,8 +28,22 @@ export default handler(async (req, res) => {
         throw forbidden('This entry can no longer be changed.');
       }
     }
+    // #95 FR-08: an entry logged against a CPI job takes its customer, part and component from the job.
+    let job = null;
+    if (row.job_id) {
+      [job] = await query('select job_id, print_part_no, description from public.cpi_jobs where job_id = $1', [String(row.job_id)]);
+      if (!job) return send(res, 400, { error: 'That Job ID does not exist.' });
+      row.customer = 'CPI';
+      row.part = job.print_part_no || row.part;
+      row.component = job.description || row.component || '—';
+    } else if ('job_id' in row) {
+      row.job_id = null; // an explicit "no job"; when job_id is left out, the saved link is kept
+    }
     await upsert(direct, 'logs', 'id', COLUMNS, row);
-    return send(res, 204);
+    if (!job) return send(res, 204);
+    // Work has started on the job: In Progress, and Under Production in CPI. The entry is saved either way.
+    const cpi = await startJobWork(job.job_id, me);
+    return send(res, 200, { cpi });
   }
 
   if (req.method === 'DELETE') {

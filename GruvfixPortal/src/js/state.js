@@ -350,8 +350,12 @@ async function syncFromServer() {
             file: l.file,
             locked: l.locked,
             employee: l.employee,
-            shift: l.shift
+            shift: l.shift,
+            jobId: l.job_id || null
         }));
+        // #95: open CPI jobs for the Job ID picker on New Entry
+        window.cpiJobs = Array.isArray(db.cpiJobs) ? db.cpiJobs : [];
+        if (typeof window.refreshJobPickers === 'function') window.refreshJobPickers();
 
         console.log("State synced from server successfully!");
         toggleLoadingSkeletons(false);
@@ -487,7 +491,8 @@ async function dbSaveToolRequest(reqObj) {
 }
 
 async function dbSaveLog(logObj) {
-    await dataApi('POST', '/api/logs', {
+    // #95: returns { cpi } when the entry was logged against a job (null otherwise)
+    return dataApi('POST', '/api/logs', {
         id: logObj.id,
         date: logObj.date,
         hour: logObj.hour || null,
@@ -502,7 +507,9 @@ async function dbSaveLog(logObj) {
         file: logObj.file,
         locked: logObj.locked,
         employee: logObj.employee,
-        shift: logObj.shift
+        shift: logObj.shift,
+        // Only sent when known, so saving an older entry without it keeps its job link.
+        ...(logObj.jobId !== undefined ? { job_id: logObj.jobId || null } : {})
     });
 }
 

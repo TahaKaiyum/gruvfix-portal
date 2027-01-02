@@ -823,14 +823,18 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 
-.col-part { width: 15%; }
-.col-comp { width: 15%; }
-.col-proc { width: 10%; }
+.col-job { width: 13%; }
+.col-part { width: 11%; }
+.col-comp { width: 11%; }
+.col-proc { width: 9%; }
 .col-time { width: 12%; }
-.col-qty { width: 7%; }
+.col-qty { width: 6%; }
 .col-mach { width: 10%; }
 .col-status { width: 10%; }
-.col-remarks { width: 10%; }
+.col-remarks { width: 7%; }
+.col-job select { width: 100%; font-size: 12px; padding-left: 6px; padding-right: 4px; text-overflow: ellipsis; }
+.custom-dropdown-trigger.locked-by-job { cursor: not-allowed; background: #f3f4f6; opacity: 0.85; }
+.custom-dropdown-trigger.locked-by-job .chevron { visibility: hidden; }
 .col-attach { width: 8%; }
 .col-actions { width: 3%; text-align: center; }
 
@@ -1634,6 +1638,7 @@ body {
         letter-spacing: 0.5px;
     }
     
+    .part-row .col-job:before { content: "Job ID"; }
     .part-row .col-part:before { content: "Part #"; }
     .part-row .col-comp:before { content: "Customer"; }
     .part-row .col-proc:before { content: "Process"; }

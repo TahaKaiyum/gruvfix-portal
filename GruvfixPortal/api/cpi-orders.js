@@ -6,7 +6,7 @@ import { requireUser, requireAdmin } from './_lib/session.js';
 import { send, body, handler } from './_lib/http.js';
 import { toClientEmpid } from './_lib/db.js';
 import { callCpi, cpiLines } from './_lib/cpi.js';
-import { jobIdsFor, refreshJobStatuses } from './_lib/cpiJobs.js';
+import { jobIdsFor, refreshJobStatuses, retryUnrecordedJobs } from './_lib/cpiJobs.js';
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -17,6 +17,7 @@ export default handler(async (req, res) => {
     await requireUser(req);
     const lines = await cpiLines();
     await refreshJobStatuses(lines); // #93 FR-04
+    await retryUnrecordedJobs(lines); // #95 FR-06
     const jobs = await jobIdsFor(lines.map((l) => l.lineId));
     return send(res, 200, { lines: lines.map((l) => ({ ...l, jobId: jobs[l.lineId] || null })) });
   }
